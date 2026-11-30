@@ -1085,6 +1085,41 @@ export const NewExpenseModal: React.FC<NewExpenseModalProps> = ({
                 </div>
               )}
 
+              {/* Categoria condicional: quem lança decide se ESTA despesa entra no Livro Caixa (Carnê-Leão). */}
+              {entity === 'CPF' && !isOverridden && (selectedCategory?.dedutivelLivroCaixaPf === 'CONDICIONAL' || dedutivelLivroCaixaPf === 'CONDICIONAL') && (
+                <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-2" data-testid="conditional-decision">
+                  <span className="block text-xs font-bold text-slate-800">Esta despesa entra no Livro Caixa (Carnê-Leão)?</span>
+                  <div role="radiogroup" aria-label="Entra no Livro Caixa?" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {([
+                      { value: 'SIM' as const, title: 'Sim, é dedutível', hint: 'Tem relação com o consultório e comprovante' },
+                      { value: 'NAO' as const, title: 'Não entra', hint: 'Fica fora do Livro Caixa' },
+                      { value: 'CONDICIONAL' as const, title: 'Decidir depois', hint: 'Por enquanto conta como Sim' },
+                    ]).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={dedutivelLivroCaixaPf === opt.value}
+                        data-testid={`conditional-option-${opt.value}`}
+                        onClick={() => setDedutivelLivroCaixaPf(opt.value)}
+                        className={`rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${
+                          dedutivelLivroCaixaPf === opt.value
+                            ? opt.value === 'NAO'
+                              ? 'border-rose-400 bg-rose-50 ring-2 ring-rose-400/20'
+                              : opt.value === 'SIM'
+                              ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20'
+                              : 'border-amber-400 bg-amber-50 ring-2 ring-amber-400/20'
+                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="block text-xs font-bold text-slate-900">{opt.title}</span>
+                        <span className="block text-[11px] text-slate-500">{opt.hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {isOverridden && (
                 <div className="pt-2 border-t border-slate-200/70">
                   <label className="block text-xs font-bold text-rose-700 mb-1">

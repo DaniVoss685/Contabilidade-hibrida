@@ -41,6 +41,7 @@ import { getEffectivePayableStatus, getEffectiveReceivableStatus } from './lib/s
 import { Patient, ConsultingPortfolioData, ConsultingClientSummary, ConsultingNavTab } from './types';
 import { ShieldAlert, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { canAccessTab } from './lib/permissions';
+import { expenseBelongsToPeriod } from './lib/periodFilters';
 import { ConsultingHeader } from './components/Consulting/ConsultingHeader';
 import { ConsultingSidebar } from './components/Consulting/ConsultingSidebar';
 import { ConsultingPortfolioDashboard } from './components/Consulting/ConsultingPortfolioDashboard';
@@ -492,15 +493,9 @@ function AppContent() {
     });
   }, [sales, periodPrefix]);
 
-  // Filtered expenses based on global period
+  // Filtered expenses based on global period (caixa: paga = mês do pagamento; em aberto = competência/vencimento)
   const filteredExpenses = useMemo(() => {
-    return expenses.filter((exp) => {
-      return (
-        (exp.competenceDate && exp.competenceDate.startsWith(periodPrefix)) ||
-        (exp.dueDate && exp.dueDate.startsWith(periodPrefix)) ||
-        (exp.paymentDate && exp.paymentDate.startsWith(periodPrefix))
-      );
-    });
+    return expenses.filter((exp) => expenseBelongsToPeriod(exp, periodPrefix));
   }, [expenses, periodPrefix]);
 
   // Filtered receivables based on global period (strictly by installment due date or receipt date)
