@@ -22,6 +22,7 @@ import {
   Eye,
   FileCheck2,
   FileX2,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { AccountReceivableItem, TaxOrigin, PaymentMethod, InstallmentStatus, Sale } from '../../types';
 import { formatCurrency, formatDateBr } from '../../lib/masks';
@@ -33,6 +34,7 @@ import { db } from '../../lib/db';
 import { getEffectiveReceivableStatus } from '../../lib/statusHelper';
 import { filterReceivables, summarizeFilteredMoney } from '../../lib/financialFilters';
 import { EditReceivableModal } from '../Modals/EditReceivableModal';
+import { TaxOriginPlannerModal } from '../Modals/TaxOriginPlannerModal';
 import { NewSaleModal } from '../Modals/NewSaleModal';
 import { CustomSelect, DatePicker, ConfirmDialog, useToast, SortableHeader, MobileFilters } from '../UI';
 import { useSortableData } from '../../hooks/useSortableData';
@@ -85,6 +87,7 @@ export const ReceivablesView: React.FC<ReceivablesViewProps> = ({
     notes: string;
   } | null>(null);
   const [viewingSale, setViewingSale] = useState<Sale | null>(null);
+  const [isOriginPlannerOpen, setIsOriginPlannerOpen] = useState(false);
   const [togglingDocId, setTogglingDocId] = useState<string | null>(null);
 
   const handleToggleDocumentRequested = async (item: AccountReceivableItem, next: boolean) => {
@@ -354,13 +357,24 @@ export const ReceivablesView: React.FC<ReceivablesViewProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={handleExport}
-          className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shadow-xs"
-        >
-          <Download className="w-3.5 h-3.5" />
-          Exportar CSV
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setIsOriginPlannerOpen(true)}
+            data-testid="open-origin-planner"
+            title="Sugere quais clientes ficam no recibo (CPF) e quais vão para nota fiscal (CNPJ)"
+            className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shadow-xs"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5 text-teal-600" />
+            Recibo × nota
+          </button>
+          <button
+            onClick={handleExport}
+            className="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shadow-xs"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Exportar CSV
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -1868,6 +1882,12 @@ export const ReceivablesView: React.FC<ReceivablesViewProps> = ({
         variant={confirmState.variant}
         onConfirm={confirmState.onConfirm}
         onCancel={() => setConfirmState((prev) => ({ ...prev, isOpen: false }))}
+      />
+      <TaxOriginPlannerModal
+        isOpen={isOriginPlannerOpen}
+        onClose={() => setIsOriginPlannerOpen(false)}
+        year={selectedYear ?? new Date().getFullYear()}
+        month={selectedMonth}
       />
     </div>
   );

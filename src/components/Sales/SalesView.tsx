@@ -21,6 +21,7 @@ import {
   RotateCcw,
   X,
   MessageSquareText,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { Sale, TaxOrigin, ReceitaSaudeStatus, NfseStatus } from '../../types';
 import { summarizeFilteredMoney } from '../../lib/financialFilters';
@@ -28,6 +29,7 @@ import { formatCurrency, formatCpf, formatDateBr, normalizeSearchText, matchDocu
 import { db, getSalePaymentSummary } from '../../lib/db';
 import { NewSaleModal } from '../Modals/NewSaleModal';
 import { CardFeeSimulatorModal } from '../Modals/CardFeeSimulatorModal';
+import { TaxOriginPlannerModal } from '../Modals/TaxOriginPlannerModal';
 import { saleHasPaymentMethod, saleMethodsLabel, isSplitSale, getFiscalCoverage } from '../../lib/salePayments';
 import { CustomSelect, ConfirmDialog, useToast, SortableHeader, MobileFilters } from '../UI';
 import { useSortableData } from '../../hooks/useSortableData';
@@ -79,6 +81,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
     if (initialHighlightPatientName) setSearchTerm(initialHighlightPatientName);
   }, [initialHighlightPatientName]);
   const [isFeeSimulatorOpen, setIsFeeSimulatorOpen] = useState(false);
+  const [isOriginPlannerOpen, setIsOriginPlannerOpen] = useState(false);
   const [taxOriginFilter, setTaxOriginFilter] = useState<'ALL' | TaxOrigin>('ALL');
   const [procedureFilter, setProcedureFilter] = useState<string>('ALL');
   const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>('ALL');
@@ -377,7 +380,17 @@ export const SalesView: React.FC<SalesViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setIsOriginPlannerOpen(true)}
+            data-testid="open-origin-planner"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
+            title="Sugere quais clientes ficam no recibo (CPF) e quais vão para nota fiscal (CNPJ)"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5 text-teal-600" />
+            <span>Recibo × nota</span>
+          </button>
+
           <button
             onClick={() => setIsFeeSimulatorOpen(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
@@ -1083,6 +1096,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
       {/* Simulador de taxa do cartão (somente cálculo, não grava nada) */}
       <CardFeeSimulatorModal isOpen={isFeeSimulatorOpen} onClose={() => setIsFeeSimulatorOpen(false)} />
+      <TaxOriginPlannerModal
+        isOpen={isOriginPlannerOpen}
+        onClose={() => setIsOriginPlannerOpen(false)}
+        year={selectedYear ?? new Date().getFullYear()}
+        month={selectedMonth}
+      />
 
       {/* Edit Sale Modal */}
       {editingSale && (
