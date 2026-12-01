@@ -4,6 +4,7 @@ import { Modal } from '../UI/Modal';
 import { Switch } from '../UI/Switch';
 import { formatCurrency } from '../../lib/masks';
 import type { LivroCaixaMonthRow } from '../../lib/taxEngine';
+import type { ReceivedMismatch } from '../../lib/receivedAmountCheck';
 
 const MONTH_NAMES = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -20,6 +21,8 @@ interface LivroCaixaExcessModalProps {
   canManage?: boolean;
   /** ignored = true desativa o mês (não entra no excesso). */
   onToggleMonth?: (monthKey: string, ignored: boolean) => void;
+  /** Vendas do mês cujo valor recebido é diferente do valor da venda (Carnê-Leão contando número diferente). */
+  mismatchesByMonth?: Record<string, ReceivedMismatch[]>;
 }
 
 /**
@@ -33,6 +36,7 @@ export const LivroCaixaExcessModal: React.FC<LivroCaixaExcessModalProps> = ({
   history,
   canManage = false,
   onToggleMonth,
+  mismatchesByMonth = {},
 }) => {
   const current = history.length > 0 ? history[history.length - 1] : null;
   const previous = history.slice(0, -1);
@@ -135,6 +139,20 @@ export const LivroCaixaExcessModal: React.FC<LivroCaixaExcessModalProps> = ({
                   <strong className="text-slate-900">Por quê: </strong>
                   {row.motivo}
                 </p>
+
+                {(mismatchesByMonth[row.monthKey] || []).length > 0 && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900" data-testid={`excess-mismatch-${row.month}`}>
+                    <strong>Atenção: o Carnê-Leão está contando um valor diferente do valor da venda.</strong>
+                    <ul className="mt-1 list-disc list-inside">
+                      {(mismatchesByMonth[row.monthKey] || []).map((m) => (
+                        <li key={m.saleId}>
+                          {m.patientName}: venda de {formatCurrency(m.value)}, contando {formatCurrency(m.received)} ({formatCurrency(Math.abs(m.diff))} {m.diff < 0 ? 'a menos' : 'a mais'})
+                        </li>
+                      ))}
+                    </ul>
+                    <span className="block mt-1">Abra a parcela em Contas a Receber (lápis) e salve para refazer o valor recebido.</span>
+                  </div>
+                )}
 
                 {row.semReceitaComDespesas && !row.ignorado && (
                   <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">

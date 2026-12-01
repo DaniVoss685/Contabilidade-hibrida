@@ -25,7 +25,7 @@ import {
   getCompetenceDateBounds,
 } from './dashboardProjection';
 
-import { isTaxableForCarneLeao } from './fiscalClassification';
+import { isInstallmentTaxableForCarneLeao } from './fiscalClassification';
 import { getInstallmentGrossReceived } from './cardFees';
 import { calculateCarneLeaoMensal } from './carneLeaoCalculation';
 import { CARNE_LEAO_RULES_2026 } from './carneLeaoRules';
@@ -231,7 +231,7 @@ function collectCpfMonthlyCashData(yearMonth: string, sales: Sale[], expenses: E
   for (const sale of sales) {
     if (sale.taxOrigin !== 'CPF') continue;
     for (const installment of sale.installments) {
-      if (!isTaxableForCarneLeao(installment.fiscalClassification, installment.documentRequested)) continue;
+      if (!isInstallmentTaxableForCarneLeao(installment, sale.paymentMethod)) continue;
       if (installment.status === 'RECEBIDO') {
         if (installment.paymentDate?.startsWith(yearMonth)) {
           const received = getInstallmentGrossReceived(installment);

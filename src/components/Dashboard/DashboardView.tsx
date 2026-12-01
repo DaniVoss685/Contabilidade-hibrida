@@ -41,6 +41,7 @@ import { FirstStepsChecklist } from './FirstStepsChecklist';
 import { FatorRProgress } from './FatorRProgress';
 import { LivroCaixaExcessModal } from './LivroCaixaExcessModal';
 import { HybridSavingsCard } from './HybridSavingsCard';
+import { findReceivedAmountMismatches, type ReceivedMismatch } from '../../lib/receivedAmountCheck';
 import { computeHybridSavings } from '../../lib/hybridSavings';
 import { getLivroCaixaMonthlyHistory } from '../../lib/taxEngine';
 import { normalizeIgnoredMonths, setMonthIgnored } from '../../lib/carneLeaoExcessSettings';
@@ -179,6 +180,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sales, expenses, dueCompetenceStr, dueCompetenceYear, isAnnualPeriod, taxRulesPf, professional, ignoredExcessKey]
   );
+  // Conferência por mês: vendas em que o valor recebido difere do valor da venda (para o detalhe do excesso).
+  const mismatchesByMonth = useMemo(() => {
+    const result: Record<string, ReceivedMismatch[]> = {};
+    for (const row of livroCaixaHistory) {
+      const list = findReceivedAmountMismatches(sales, row.monthKey);
+      if (list.length > 0) result[row.monthKey] = list;
+    }
+    return result;
+  }, [livroCaixaHistory, sales]);
   const isCpfProjected = viewMode === 'PROJETADO';
   const cpfCalculationDisplayed = selectCarneLeaoScenario(
     cpfTax.monthlyCalculation,
@@ -1105,6 +1115,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         history={livroCaixaHistory}
         canManage={canManageExcessMonths}
         onToggleMonth={handleToggleExcessMonth}
+        mismatchesByMonth={mismatchesByMonth}
       />
     </div>
   );

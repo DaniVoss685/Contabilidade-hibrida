@@ -354,11 +354,11 @@ export function buildSaleInstallments(p: {
         paymentDate: wasPaid
           ? (idx === 0 && al.paymentDate ? al.paymentDate : prevInst?.paymentDate || al.paymentDate || (p.isEditing ? p.saleDate : p.paymentDate))
           : undefined,
-        // Receita já recebida: se o VALOR foi editado, o recebido acompanha o novo líquido (antes ficava o valor antigo
-        // e o Carnê-Leão/saldo somavam menos que a venda). Valor igual: preserva o recebido já gravado (ex.: baixa ajustada).
-        amountReceived: wasPaid
-          ? (prevInst && prevInst.value === row.value ? prevInst.amountReceived || row.net : row.net)
-          : undefined,
+        // Receita já recebida: o valor que a pessoa preenche na venda é o que vale. O recebido SEMPRE acompanha o
+        // líquido do valor preenchido (valor − taxa de cartão), a cada salvamento. Antes, o recebido antigo era
+        // mantido (ex.: R$ 3.000 depois de editar para R$ 4.000) e Receitas/Vendas, Contas a Receber e Carnê-Leão
+        // ficavam com números diferentes.
+        amountReceived: wasPaid ? row.net : undefined,
         status: wasPaid ? 'RECEBIDO' : 'A_RECEBER',
         receitaSaudeStatus: receitaStatus,
         receitaSaudeId: receitaId,

@@ -48,12 +48,12 @@ console.log('\n=== 3. Valor reduzido na edição também acompanha ===');
   assert(edited[0].amountReceived === 600, 'R$ 1.000 editado para R$ 600: recebido R$ 600');
 }
 
-console.log('\n=== 4. Edição sem mudar o valor preserva o recebido já gravado (ex.: baixa com valor ajustado) ===');
+console.log('\n=== 4. Salvar sem mudar o valor também corrige um recebido que ficou desatualizado ===');
 {
   const original = build(2000, '2026-09-17');
-  const ajustada: SaleInstallment[] = [{ ...original[0], amountReceived: 1900 }];
-  const edited = build(2000, '2026-10-02', ajustada, true);
-  assert(edited[0].amountReceived === 1900, 'valor igual: mantém os R$ 1.900 efetivamente recebidos');
+  const defasada: SaleInstallment[] = [{ ...original[0], amountReceived: 1500 }]; // dado antigo com recebido ≠ valor
+  const edited = build(2000, '2026-10-02', defasada, true);
+  assert(edited[0].amountReceived === 2000, 'salvar de novo refaz o recebido a partir do valor preenchido (R$ 2.000)');
   assert(edited[0].paymentDate === '2026-10-02', 'e a troca de data continua valendo');
 }
 

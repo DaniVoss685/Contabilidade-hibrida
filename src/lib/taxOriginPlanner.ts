@@ -1,6 +1,6 @@
 import type { Sale, SaleInstallment } from '../types';
 import { getInstallmentGrossReceived } from './cardFees';
-import { isTaxableForCarneLeao } from './fiscalClassification';
+import { isInstallmentTaxableForCarneLeao } from './fiscalClassification';
 
 /**
  * Planejador CPF × CNPJ: dado o limite de receita do mês que o Carnê-Leão comporta SEM imposto, sugere quais
@@ -47,7 +47,7 @@ export function buildPlannerCandidates(sales: readonly Sale[], monthKey: string)
 
     let cents = 0;
     for (const inst of installments) {
-      if (!isTaxableForCarneLeao(inst.fiscalClassification, inst.documentRequested)) continue;
+      if (!isInstallmentTaxableForCarneLeao(inst, sale.paymentMethod)) continue;
       if (inst.status === 'RECEBIDO') {
         if (inst.paymentDate?.startsWith(monthKey)) cents += toCents(getInstallmentGrossReceived(inst));
       } else if (isPendingStatus(inst.status) && inst.dueDate?.startsWith(monthKey)) {
@@ -88,7 +88,7 @@ export function computeOutsideCpfRevenue(sales: readonly Sale[], monthKey: strin
   for (const sale of sales) {
     if (sale.taxOrigin !== 'CPF' || excludeSaleIds.has(sale.id)) continue;
     for (const inst of sale.installments || []) {
-      if (!isTaxableForCarneLeao(inst.fiscalClassification, inst.documentRequested)) continue;
+      if (!isInstallmentTaxableForCarneLeao(inst, sale.paymentMethod)) continue;
       if (inst.status === 'RECEBIDO') {
         if (inst.paymentDate?.startsWith(monthKey)) cents += toCents(getInstallmentGrossReceived(inst));
       } else if (isPendingStatus(inst.status) && inst.dueDate?.startsWith(monthKey)) {
