@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { resolveBudgetCatalogProcedure } from '../../lib/budgets';
 import {
   X,
@@ -54,6 +54,7 @@ import { AllocationReceivingFields } from './AllocationReceivingFields';
 import { suggestedAccountFor } from '../../lib/bankAccounts';
 import { evaluateAllocation, planAllocation, validateSplit, getSaleAllocations, isCardMethod, buildSaleInstallments, validateFiscalCoverage, getFiscalCoverage, defaultFiscalCoverage } from '../../lib/salePayments';
 import { buildSaleDraftFromBudget } from '../../lib/budgets';
+import { shouldFillFromCatalog } from '../../lib/procedurePriceFill';
 
 interface NewSaleModalProps {
   isOpen: boolean;
@@ -105,6 +106,9 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
   const [procedureName, setProcedureName] = useState<string>('');
   const [description, setDescription] = useState<string>('');
   const [totalValue, setTotalValue] = useState<number>(0);
+  // Valor digitado/carregado pela pessoa: escolher o procedimento depois NUNCA sobrescreve (ver procedurePriceFill).
+  const [valueTouched, setValueTouched] = useState<boolean>(false);
+  const initKeyRef = useRef<string>('');
 
   const [serviceDate, setServiceDate] = useState<string>(
     new Date().toISOString().split('T')[0]
@@ -177,6 +181,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
     setProcedureName('');
     setDescription('');
     setTotalValue(0);
+    setValueTouched(false);
     setServiceDate(new Date().toISOString().split('T')[0]);
     setPaymentMethod('PIX');
     setInstallmentsCount(1);
@@ -221,6 +226,16 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
 
   // Pre-fill form on edit or reset to clean state on create
   useEffect(() => {
+    // Só (re)inicializa o formulário quando a receita/orçamento/paciente de origem muda. Antes, qualquer
+    // atualização da lista de pacientes ou da venda (ex.: sincronização em segundo plano) refazia o formulário
+    // no meio da digitação e o valor voltava para o que estava gravado.
+    const initKey = [saleToEdit?.id || '', initialBudget?.id || '', initialPatientId || '', patients.length > 0 ? 'p' : ''].join('|');
+    if (isOpen) {
+      if (initKeyRef.current === initKey) return;
+      initKeyRef.current = initKey;
+    } else {
+      initKeyRef.current = '';
+    }
     setIsDirty(false);
     setIsSubmitting(false);
     setShowConfirmDiscard(false);
@@ -265,6 +280,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
       }
 
       setTotalValue(saleToEdit.totalValue || 0);
+      setValueTouched(true);
       setServiceDate(saleToEdit.serviceDate || new Date().toISOString().split('T')[0]);
       setPaymentMethod(saleToEdit.paymentMethod || 'PIX');
       setInstallmentsCount(saleToEdit.installmentsCount || saleToEdit.installments?.length || 1);
@@ -353,6 +369,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
         setProcedureName(catalogProcedure?.name || draft.procedureName);
         setDescription(draft.notes);
         setTotalValue(draft.totalValue);
+        setValueTouched(true);
       }
     }
   }, [saleToEdit, isOpen, initialPatientId, patients, initialBudget]);
@@ -582,7 +599,13 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
       const found = procedures.find((p) => p.id === procId);
       if (found) {
         setProcedureName(found.name);
-        if (found.defaultPrice !== undefined && found.defaultPrice !== null && found.defaultPrice > 0) {
+        const previousTable = procedures.find((p) => p.id === selectedProcedureId)?.defaultPrice;
+        if (
+          found.defaultPrice !== undefined &&
+          found.defaultPrice !== null &&
+          found.defaultPrice > 0 &&
+          shouldFillFromCatalog({ currentValue: totalValue, touchedByUser: valueTouched, previousCatalogPrice: previousTable })
+        ) {
           setTotalValue(found.defaultPrice);
           setIsDirty(true);
         }
@@ -1142,6 +1165,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
                   value={totalValue}
                   onChange={(val) => {
                     setTotalValue(val);
+                    setValueTouched(true);
                     setIsDirty(true);
                   }}
                   required
@@ -1154,6 +1178,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
                         type="button"
                         onClick={() => {
                           setTotalValue(selectedProcedure.defaultPrice);
+                          setValueTouched(false);
                           setIsDirty(true);
                         }}
                         className="text-emerald-700 hover:text-emerald-800 font-semibold cursor-pointer underline text-[10.5px]"

@@ -3,6 +3,7 @@ import { X, Calendar, Clock, User, Stethoscope, FileText, Send, CheckCircle2, Ar
 import { db } from '../../lib/db';
 import { Patient, DentalProcedure, Appointment, AppointmentStatus, AppointmentOrigin, ClinicalProfessional, Budget } from '../../types';
 import { summarizeBudgetItemNames } from '../../lib/budgets';
+import { shouldFillFromCatalog } from '../../lib/procedurePriceFill';
 import { PatientSearchSelect } from '../UI/PatientSearchSelect';
 import { DatePicker, TimePicker, CustomSelect, ConfirmDialog, useToast, CurrencyInput } from '../UI';
 
@@ -119,6 +120,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const [selectedProcedureId, setSelectedProcedureId] = useState('');
   const [procedureName, setProcedureName] = useState('');
   const [price, setPrice] = useState<number>(150);
+  // Valor digitado/carregado: trocar o procedimento depois NÃO sobrescreve (ver procedurePriceFill).
+  const [priceTouched, setPriceTouched] = useState<boolean>(false);
   const [status, setStatus] = useState<AppointmentStatus>('PENDENTE');
   const [origin, setOrigin] = useState<AppointmentOrigin>('WHATSAPP');
   const [notes, setNotes] = useState('');
@@ -229,7 +232,10 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
         setProcedureName(appointmentToEdit.procedureName);
         if (appointmentToEdit.saleId) {
           const linkedSale = db.getSales().find((s) => s.id === appointmentToEdit.saleId);
-          if (linkedSale) setPrice(linkedSale.totalValue);
+          if (linkedSale) {
+            setPrice(linkedSale.totalValue);
+            setPriceTouched(true);
+          }
         } else if (appointmentToEdit.procedureId) {
           const proc = db.getProcedures().find((p) => p.id === appointmentToEdit.procedureId);
           if (proc?.defaultPrice) setPrice(proc.defaultPrice);
@@ -383,7 +389,15 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
       if (found.clinicalDurationMinutes) {
         setDurationMinutes(found.clinicalDurationMinutes);
       }
-      if (found.defaultPrice !== undefined && found.defaultPrice !== null) {
+      if (
+        found.defaultPrice !== undefined &&
+        found.defaultPrice !== null &&
+        shouldFillFromCatalog({
+          currentValue: price,
+          touchedByUser: priceTouched,
+          previousCatalogPrice: procedures.find((p) => p.id === selectedProcedureId)?.defaultPrice,
+        })
+      ) {
         setPrice(found.defaultPrice);
       }
     } else {
@@ -817,7 +831,10 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                 <CurrencyInput
                   label="Valor Previsto (R$)"
                   value={price}
-                  onChange={(val) => setPrice(val)}
+                  onChange={(val) => {
+                    setPrice(val);
+                    setPriceTouched(true);
+                  }}
                   placeholder="0,00"
                   className="w-full"
                 />

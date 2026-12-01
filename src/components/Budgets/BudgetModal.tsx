@@ -3,6 +3,7 @@ import { X, Plus, Trash2, ClipboardList } from 'lucide-react';
 import { db } from '../../lib/db';
 import { Budget, BudgetItem, Patient } from '../../types';
 import { computeBudgetTotals, computeItemTotal } from '../../lib/budgets';
+import { shouldFillFromCatalog } from '../../lib/procedurePriceFill';
 import { PatientSearchSelect, CustomSelect, DatePicker, CurrencyInput, useToast } from '../UI';
 import { formatCurrency } from '../../lib/masks';
 
@@ -76,17 +77,22 @@ export const BudgetModal: React.FC<BudgetModalProps> = ({ isOpen, onClose, budge
   const handleItemProcedureSelect = (itemId: string, procedureId: string) => {
     const proc = procedures.find((p) => p.id === procedureId);
     setItems((prev) =>
-      prev.map((i) =>
-        i.id === itemId
+      prev.map((i) => {
+        if (i.id !== itemId) return i;
+        // Valor já definido na linha (diferente da tabela do procedimento anterior) não é sobrescrito.
+        const previousTable = procedures.find((p) => p.id === i.procedureId)?.defaultPrice;
+        const fill = shouldFillFromCatalog({ currentValue: i.unitPrice, touchedByUser: false, previousCatalogPrice: previousTable });
+        const unitPrice = fill ? (proc?.defaultPrice ?? i.unitPrice) : i.unitPrice;
+        return i.id === itemId
           ? {
               ...i,
               procedureId: proc?.id,
               procedureName: proc?.name || i.procedureName,
-              unitPrice: proc?.defaultPrice ?? i.unitPrice,
-              totalPrice: computeItemTotal(i.quantity, proc?.defaultPrice ?? i.unitPrice),
+              unitPrice,
+              totalPrice: computeItemTotal(i.quantity, unitPrice),
             }
-          : i
-      )
+          : i;
+      })
     );
   };
 
