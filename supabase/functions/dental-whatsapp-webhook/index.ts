@@ -88,6 +88,44 @@ function isWhatsAppGroup(jidOrNumber?: string | null): boolean {
 
 
 /**
+ * Horário REAL da mensagem (data.messageTimestamp da Evolution). Mensagem entregue com atraso
+ * (fila acumulada após reconexão) deve aparecer com o horário em que foi escrita, não com o
+ * horário em que chegou. Espelho de src/lib/whatsappMessageTime.ts — o teste
+ * tests/functional/whatsappMessageTime.test.ts garante que este bloco é idêntico ao de lá.
+ */
+// >>> BEGIN whatsapp-message-time (manter idêntico ao webhook)
+const WA_MIN_DELAY_TO_USE_REAL_TIME_MS = 2 * 60 * 1000;
+const WA_MAX_MESSAGE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+function parseWhatsAppTimestampMs(raw: unknown): number | null {
+  let n: number | null = null;
+  if (typeof raw === 'number') {
+    n = raw;
+  } else if (typeof raw === 'string' && /^\d{9,13}$/.test(raw.trim())) {
+    n = Number(raw.trim());
+  } else if (raw && typeof raw === 'object') {
+    const low = (raw as { low?: unknown }).low;
+    const high = (raw as { high?: unknown }).high;
+    if (typeof low === 'number' && typeof high === 'number') {
+      n = (high >>> 0) * 4294967296 + (low >>> 0);
+    }
+  }
+  if (n === null || !Number.isFinite(n) || n <= 0) return null;
+  // Segundos (padrão do WhatsApp) ou milissegundos.
+  return n < 1e11 ? n * 1000 : n;
+}
+
+function resolveWhatsAppMessageTimeIso(raw: unknown, nowMs: number = Date.now()): string {
+  const realMs = parseWhatsAppTimestampMs(raw);
+  if (realMs === null) return new Date(nowMs).toISOString();
+  const ageMs = nowMs - realMs;
+  if (ageMs < WA_MIN_DELAY_TO_USE_REAL_TIME_MS) return new Date(nowMs).toISOString();
+  if (ageMs > WA_MAX_MESSAGE_AGE_MS) return new Date(nowMs).toISOString();
+  return new Date(realMs).toISOString();
+}
+// <<< END whatsapp-message-time
+
+/**
  * Mapeia extensão com base no MIME Type
  */
 function getExtensionFromMime(mimeType?: string): string {
@@ -343,6 +381,10 @@ Deno.serve(async (req) => {
           console.log('[Dental Webhook] Pulando: mensagem sem key.id');
           continue;
         }
+
+        // Horário em que a mensagem foi REALMENTE escrita (atraso > 2 min usa o horário real;
+        // em dia mantém o horário de chegada). Ver bloco whatsapp-message-time acima.
+        const messageTimeIso = resolveWhatsAppMessageTimeIso(data.messageTimestamp);
 
         // Parse do Conteúdo e Mídia
         let content = '';
@@ -647,8 +689,12 @@ Deno.serve(async (req) => {
                 lastSysMsg.appointment_id === candidate.id
               ) {
                 const sentAt = new Date(lastSysMsg.created_at).getTime();
+                // Compara pelo horário REAL da resposta (não o de chegada): uma resposta entregue
+                // com atraso não deve ganhar nem perder a janela por causa do atraso, e uma
+                // resposta escrita ANTES do lembrete (tolerância de 2 min de relógio) nunca o confirma.
+                const repliedAt = new Date(messageTimeIso).getTime();
                 // Janela máxima de 72 horas para confirmação contextual
-                if (Date.now() - sentAt < 72 * 60 * 60 * 1000) {
+                if (repliedAt - sentAt >= -2 * 60 * 1000 && repliedAt - sentAt < 72 * 60 * 60 * 1000) {
                   matchedAppointmentId = candidate.id;
                 }
               }
@@ -742,7 +788,12 @@ Deno.serve(async (req) => {
               tenant_id: tenantId,
               contact_id: contactId,
               status: initialStatus,
-              created_at: new Date().toISOString(),
+              // Conversa aberta por mensagem atrasada começa no horário real dela; assim a mensagem
+              // não aparece ANTES do marcador "Atendimento iniciado" na linha do tempo.
+              created_at: messageTimeIso,
+              // last_message_at nasce com DEFAULT now(); sem isto, a primeira mensagem de uma conversa
+              // aberta por mensagem atrasada herdaria o horário de chegada na lista da recepção.
+              last_message_at: messageTimeIso,
               updated_at: new Date().toISOString(),
             })
             .select('id')
@@ -827,7 +878,8 @@ Deno.serve(async (req) => {
               reply_to_id: replyToId,
               remote_jid: remoteJid,
               participant_jid: data.key?.participant || null,
-              created_at: new Date().toISOString(),
+              // Horário real da mensagem (não o de chegada) — corrige data/ordem de mensagens atrasadas.
+              created_at: messageTimeIso,
               updated_at: new Date().toISOString(),
             },
             {
