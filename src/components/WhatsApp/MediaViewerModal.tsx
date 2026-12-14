@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { X, Download, ExternalLink, Loader2, AlertCircle, RotateCw, FolderInput, CheckCircle2 } from 'lucide-react';
+import { X, Download, ExternalLink, Loader2, AlertCircle, RotateCw, FolderInput, CheckCircle2, ArrowLeft, FileText, Image as ImageIcon } from 'lucide-react';
+import { PdfPagesView } from './PdfPagesView';
 import { DentalWhatsAppService } from '../../services/dentalWhatsAppService';
 import { AttachToRecordModal } from './AttachToRecordModal';
 import { db } from '../../lib/db';
@@ -40,6 +41,24 @@ export const MediaViewerModal: React.FC<MediaViewerModalProps> = ({
   const [pdfError, setPdfError] = useState<string | null>(null);
 
   const activeBlobUrlRef = useRef<string | null>(null);
+  const [pdfPageCount, setPdfPageCount] = useState<number>(0);
+  const [imageLoaded, setImageLoaded] = useState(false);
+
+  // Nova foto/arquivo: some o carregando anterior
+  useEffect(() => {
+    setImageLoaded(false);
+    setPdfPageCount(0);
+  }, [mediaUrl, storagePath]);
+
+  // Tela cheia: a página de trás não rola enquanto o visualizador está aberto
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
 
   const isPdf = Boolean(
     (mimeType && mimeType.includes('pdf')) ||
@@ -219,167 +238,163 @@ export const MediaViewerModal: React.FC<MediaViewerModalProps> = ({
     }
   };
 
+  const kindLabel = isPdf
+    ? pdfPageCount
+      ? `PDF · ${pdfPageCount} ${pdfPageCount === 1 ? 'página' : 'páginas'}`
+      : 'PDF'
+    : isImage
+    ? 'Foto'
+    : isVideo
+    ? 'Vídeo'
+    : 'Arquivo';
+
+  const iconBtn =
+    'w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer text-white/90 hover:bg-white/10 lg:text-[#54656f] lg:hover:bg-black/[0.06]';
+
   return (
+    // Tela cheia, como o visualizador do WhatsApp: preta no celular, cinza-clara no computador (WhatsApp Web).
+    // (sem "items-center justify-center" na raiz: no celular o CSS global transformaria em gaveta de baixo)
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 animate-in fade-in duration-200"
-      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Visualizar ${fileName}`}
+      className="fixed inset-0 z-50 flex flex-col bg-black lg:bg-[#e9edef]/[0.97] animate-in fade-in duration-150"
     >
-      <div
-        className="relative max-w-5xl w-full max-h-[90vh] bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-2xl flex flex-col"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/80">
-          <div className="flex items-center gap-3 overflow-hidden">
-            <span className="text-sm font-semibold text-slate-200 truncate">{fileName}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {canOfferAttach && patientId && canAttachToRecord && (
-              alreadyAttachedDoc ? (
-                <span
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-950/40 border border-emerald-800/60 text-emerald-400 text-xs font-semibold"
-                  title="Este documento já está anexado ao prontuário."
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span className="hidden sm:inline">Já anexado ao prontuário</span>
-                </span>
-              ) : (
-                <button
-                  onClick={() => setShowAttachModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-teal-700/80 hover:bg-teal-600 text-white transition-colors cursor-pointer text-xs font-semibold"
-                  title="Anexar ao prontuário"
-                  aria-label="Anexar ao prontuário"
-                >
-                  <FolderInput className="w-4 h-4" />
-                  <span className="hidden sm:inline">Anexar ao prontuário</span>
-                </button>
-              )
-            )}
-            <button
-              onClick={handleDownload}
-              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
-              title="Baixar arquivo"
-              aria-label="Baixar arquivo"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-            <button
-              onClick={handleOpenInNewTab}
-              className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
-              title="Abrir em nova aba"
-              aria-label="Abrir em nova aba"
-            >
-              <ExternalLink className="w-4 h-4" />
-            </button>
-            <button
-              onClick={handleClose}
-              className="p-2 rounded-lg bg-slate-800 hover:bg-rose-950/80 text-slate-300 hover:text-rose-400 transition-colors cursor-pointer ml-2"
-              title="Fechar"
-              aria-label="Fechar"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+      {/* Topo */}
+      <div className="shrink-0 flex items-center gap-1 sm:gap-2 pl-1 pr-2 sm:px-4 pt-safe h-auto min-h-14 bg-black/60 lg:bg-[#f0f2f5] lg:border-b lg:border-[#d1d7db]">
+        <button type="button" onClick={handleClose} className={`${iconBtn} lg:hidden`} aria-label="Voltar">
+          <ArrowLeft className="w-6 h-6" />
+        </button>
+        <div className="hidden lg:flex w-10 h-10 rounded-full bg-[#dfe5e7] text-[#54656f] items-center justify-center shrink-0">
+          {isPdf ? <FileText className="w-5 h-5" /> : <ImageIcon className="w-5 h-5" />}
+        </div>
+        <div className="min-w-0 flex-1 py-2">
+          <p className="text-[15px] sm:text-base text-white lg:text-[#111b21] truncate leading-tight">{fileName}</p>
+          <p className="text-[12.5px] text-white/60 lg:text-[#667781] leading-tight mt-0.5">{kindLabel}</p>
         </div>
 
-        {canOfferAttach && !patientId && (
-          <div className="px-6 py-2.5 bg-amber-950/30 border-b border-amber-900/40 text-amber-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-            <span>Vincule este contato a um paciente para anexar o documento ao prontuário.</span>
-          </div>
+        {canOfferAttach && patientId && canAttachToRecord && (
+          alreadyAttachedDoc ? (
+            <span
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 rounded-full text-[13px] text-[#25d366] lg:text-[#008069] bg-white/10 lg:bg-[#d8fdd2]"
+              title="Este documento já está anexado ao prontuário."
+            >
+              <CheckCircle2 className="w-4 h-4" /> Já no prontuário
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowAttachModal(true)}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#00a884] hover:bg-[#008f72] text-white text-[13px] font-medium cursor-pointer shrink-0"
+              title="Anexar ao prontuário"
+              aria-label="Anexar ao prontuário"
+            >
+              <FolderInput className="w-4 h-4" />
+              <span className="hidden sm:inline">Anexar ao prontuário</span>
+            </button>
+          )
         )}
+        {canOfferAttach && patientId && canAttachToRecord && alreadyAttachedDoc && (
+          <span className="sm:hidden w-10 h-10 flex items-center justify-center text-[#25d366]" title="Já anexado ao prontuário">
+            <CheckCircle2 className="w-5 h-5" />
+          </span>
+        )}
+        <button type="button" onClick={handleDownload} className={iconBtn} title="Baixar" aria-label="Baixar arquivo">
+          <Download className="w-5 h-5" />
+        </button>
+        <button type="button" onClick={handleOpenInNewTab} className={iconBtn} title="Abrir em outra aba" aria-label="Abrir em outra aba">
+          <ExternalLink className="w-5 h-5" />
+        </button>
+        <button type="button" onClick={handleClose} className={`${iconBtn} hidden lg:flex`} title="Fechar (Esc)" aria-label="Fechar">
+          <X className="w-6 h-6" />
+        </button>
+      </div>
 
-        {/* Media Content */}
-        <div className="flex-1 overflow-auto flex items-center justify-center p-4 bg-slate-950/50 min-h-[360px]">
-          {isImage && mediaUrl && (
+      {canOfferAttach && !patientId && (
+        <div className="shrink-0 px-4 py-2 text-[12.5px] text-amber-200 lg:text-amber-800 bg-amber-500/15 lg:bg-amber-50 flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>Vincule este contato a um paciente para anexar o documento ao prontuário.</span>
+        </div>
+      )}
+
+      {/* Conteúdo — sempre centralizado e ocupando a tela */}
+      <div className="flex-1 min-h-0 relative flex items-center justify-center pb-safe">
+        {isImage && mediaUrl && (
+          <>
+            {!imageLoaded && <Loader2 className="absolute w-8 h-8 animate-spin text-[#00a884]" />}
             <img
               src={mediaUrl}
               alt={fileName}
-              className="max-h-[75vh] max-w-full object-contain rounded-lg shadow-lg"
+              onLoad={() => setImageLoaded(true)}
+              className={`max-w-full max-h-full w-auto h-auto object-contain select-none lg:p-8 transition-opacity ${
+                imageLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+              draggable={false}
             />
-          )}
+          </>
+        )}
 
-          {isVideo && mediaUrl && (
-            <video
-              src={mediaUrl}
-              controls
-              autoPlay
-              className="max-h-[75vh] max-w-full rounded-lg shadow-lg"
-            />
-          )}
+        {isVideo && mediaUrl && (
+          <video src={mediaUrl} controls autoPlay playsInline className="max-w-full max-h-full lg:p-8" />
+        )}
 
-          {isPdf && (
-            <>
-              {isLoadingPdf && (
-                <div className="flex flex-col items-center justify-center py-20 text-slate-300 gap-3">
-                  <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
-                  <p className="text-sm font-medium">Carregando documento...</p>
+        {isPdf && (
+          <>
+            {isLoadingPdf && (
+              <div className="flex flex-col items-center gap-3 text-white/70 lg:text-[#667781]">
+                <Loader2 className="w-8 h-8 animate-spin text-[#00a884]" />
+                <p className="text-sm">Abrindo documento…</p>
+              </div>
+            )}
+
+            {!isLoadingPdf && pdfError && (
+              <div className="flex flex-col items-center text-center max-w-sm px-6">
+                <div className="w-14 h-14 rounded-full bg-white/10 lg:bg-white flex items-center justify-center text-rose-400 lg:text-rose-600 mb-4">
+                  <AlertCircle className="w-7 h-7" />
                 </div>
-              )}
-
-              {!isLoadingPdf && pdfError && (
-                <div className="flex flex-col items-center justify-center py-16 px-6 text-center max-w-md mx-auto">
-                  <div className="w-12 h-12 rounded-full bg-rose-900/30 border border-rose-700/50 flex items-center justify-center text-rose-400 mb-3">
-                    <AlertCircle className="w-6 h-6" />
-                  </div>
-                  <h5 className="text-base font-bold text-white mb-1">
-                    Não foi possível carregar a visualização deste documento.
-                  </h5>
-                  <p className="text-xs text-slate-400 mb-6">
-                    {pdfError || 'O arquivo está seguro no armazenamento, mas não pôde ser renderizado no navegador.'}
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={loadPdfBlob}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <RotateCw className="w-3.5 h-3.5" />
-                      <span>Tentar novamente</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDownload}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors cursor-pointer shadow-md"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>Baixar arquivo</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleOpenInNewTab}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      <span>Abrir em nova guia</span>
-                    </button>
-                  </div>
+                <p className="text-base text-white lg:text-[#111b21] mb-1">Não deu para mostrar este documento aqui.</p>
+                <p className="text-[13px] text-white/60 lg:text-[#667781] mb-6">{pdfError}</p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={loadPdfBlob}
+                    className="h-10 px-4 rounded-full text-[13px] text-white lg:text-[#3b4a54] bg-white/10 hover:bg-white/15 lg:bg-white lg:hover:bg-[#f5f6f6] flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCw className="w-4 h-4" /> Tentar de novo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownload}
+                    className="h-10 px-4 rounded-full text-[13px] font-medium bg-[#00a884] hover:bg-[#008f72] text-white flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" /> Baixar arquivo
+                  </button>
                 </div>
-              )}
+              </div>
+            )}
 
-              {!isLoadingPdf && !pdfError && pdfBlobUrl && (
-                <iframe
-                  src={pdfBlobUrl}
-                  title={fileName}
-                  className="w-full h-[75vh] rounded-lg border border-slate-800 bg-white"
-                />
-              )}
-            </>
-          )}
+            {!isLoadingPdf && !pdfError && pdfBlobData && (
+              <div className="absolute inset-0 bg-[#1f2c33] lg:bg-transparent">
+                <PdfPagesView blob={pdfBlobData} onPageCount={setPdfPageCount} onError={setPdfError} />
+              </div>
+            )}
+          </>
+        )}
 
-          {!isImage && !isVideo && !isPdf && (
-            <div className="text-center py-16 px-4">
-              <p className="text-slate-400 text-sm mb-4">Pré-visualização não disponível para este tipo de arquivo.</p>
-              <button
-                onClick={handleDownload}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xl text-xs flex items-center gap-2 mx-auto cursor-pointer shadow-md"
-              >
-                <Download className="w-4 h-4" />
-                Baixar {fileName}
-              </button>
+        {!isImage && !isVideo && !isPdf && (
+          <div className="flex flex-col items-center text-center px-6">
+            <div className="w-16 h-16 rounded-2xl bg-white/10 lg:bg-white flex items-center justify-center text-white/80 lg:text-[#54656f] mb-4">
+              <FileText className="w-8 h-8" />
             </div>
-          )}
-        </div>
+            <p className="text-sm text-white/70 lg:text-[#667781] mb-5">Este tipo de arquivo não tem pré-visualização.</p>
+            <button
+              onClick={handleDownload}
+              className="h-10 px-5 bg-[#00a884] hover:bg-[#008f72] text-white rounded-full text-[13px] font-medium flex items-center gap-2 cursor-pointer"
+            >
+              <Download className="w-4 h-4" /> Baixar {fileName}
+            </button>
+          </div>
+        )}
       </div>
 
       {showAttachModal && messageId && patientId && (
