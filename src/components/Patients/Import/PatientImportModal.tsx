@@ -406,7 +406,7 @@ Mariana Santos	123.456.789-00	(11) 98765-4321	mariana@email.com	1994-08-10	São 
               <p className="text-xs text-slate-600">
                 Identificamos <strong>{parsedTable.headers.length} colunas</strong> e{' '}
                 <strong>{parsedTable.rows.length} registros</strong>. Confira se as colunas da sua planilha
-                correspondem aos campos do Dental Finance:
+                correspondem aos campos do Clinic Finance:
               </p>
 
               <div className="border border-slate-200 rounded-xl overflow-hidden">
@@ -415,7 +415,7 @@ Mariana Santos	123.456.789-00	(11) 98765-4321	mariana@email.com	1994-08-10	São 
                     <tr>
                       <th className="p-2.5">Coluna na sua Planilha</th>
                       <th className="p-2.5">Exemplo da 1ª Linha</th>
-                      <th className="p-2.5">Campo no Dental Finance</th>
+                      <th className="p-2.5">Campo no Clinic Finance</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">

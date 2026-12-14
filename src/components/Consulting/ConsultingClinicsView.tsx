@@ -207,7 +207,7 @@ export const ConsultingClinicsView: React.FC<ConsultingClinicsViewProps> = ({
                 <button
                   onClick={() => onAccessClinic(clinic.tenant_id, clinic.clinic_name)}
                   className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                  title="Entrar no Dental Finance completo da clínica"
+                  title="Entrar no Clinic Finance completo da clínica"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   <span>Acessar Clínica</span>

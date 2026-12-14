@@ -18,6 +18,8 @@ import {
   applySpecialtyToChart,
   groupTextOverridesFor,
   listSpecialties,
+  getProfessionalTerms,
+  formatCouncilRegistration,
   DENTAL_CHART_NAMES,
 } from '../../src/lib/businessProfile';
 import { INITIAL_CHART_OF_ACCOUNTS, OPERATIONAL_EXPENSE_GROUPS, applyOperationalGroupTextOverrides } from '../../src/lib/chartOfAccountsData';
@@ -135,6 +137,21 @@ function runTests() {
   assert(OPERATIONAL_EXPENSE_GROUPS['11'].shortName === 'Profissional e CRP' && OPERATIONAL_EXPENSE_GROUPS['11'].code === '11' && OPERATIONAL_EXPENSE_GROUPS['04'].isVariableCpv === true, 'GRUPO-05: texto do grupo muda, código e marca de custo variável não');
   applyOperationalGroupTextOverrides({});
   assert(OPERATIONAL_EXPENSE_GROUPS['11'].shortName === 'Profissional e CRO', 'GRUPO-06: chamar com {} restaura o padrão odontológico');
+
+  // ---- Vocabulário da profissão ----
+  const tOdonto = getProfessionalTerms(undefined);
+  assert(tOdonto.council === 'CRO' && tOdonto.practitionerShort === 'Dentista' && tOdonto.federalCouncil === 'CFO' && tOdonto.defaultSpecialtyText === 'Cirurgião-Dentista / Clínica Geral', 'TERMOS-01: sem perfil = vocabulário odontológico de sempre');
+  const tDerma = getProfessionalTerms({ specialty: 'DERMATOLOGIA' });
+  assert(tDerma.council === 'CRM' && tDerma.practitioner === 'Médico(a)' && tDerma.defaultSpecialtyText === 'Dermatologia', 'TERMOS-02: dermatologia = CRM / Médico(a) / texto padrão da especialidade');
+  assert(getProfessionalTerms({ specialty: 'PSICOLOGIA' }).encounter === 'Sessão' && getProfessionalTerms({ specialty: 'PSICOLOGIA' }).council === 'CRP', 'TERMOS-03: psicologia = Sessão / CRP');
+  assert(getProfessionalTerms({ specialty: 'FISIOTERAPIA' }).federalCouncil === 'COFFITO', 'TERMOS-04: fisioterapia = COFFITO');
+  assert(getProfessionalTerms({ specialty: 'OUTRA' }).practitioner === 'Profissional', 'TERMOS-05: "Outra" usa termos neutros');
+  for (const sp of listSpecialties()) {
+    const t = getProfessionalTerms({ specialty: sp.id });
+    assert(!!t.council && !!t.practitioner && !!t.encounter && (sp.id === 'ODONTOLOGIA' || !/dent|odont/i.test(t.practitioner + t.practitionerPlural + t.adjective + t.ethicsCode)), `TERMOS-06[${sp.id}]: termos completos e sem "dentista" fora de odontologia`);
+  }
+  assert(formatCouncilRegistration({ specialty: 'ENDOCRINOLOGIA' }, 'MG', '12345') === 'CRM-MG 12345', 'TERMOS-07: registro formatado com o conselho da área');
+  assert(formatCouncilRegistration(undefined, 'SP', '98765') === 'CRO-SP 98765' && formatCouncilRegistration(undefined, 'SP', '') === '', 'TERMOS-08: odontologia mantém CRO-SP; sem número não mostra nada');
 
   // ---- Persistência (mapeadores) ----
   const prefsDb = mapAppPreferencesToDb({ alertFatorR: true, alertDueDates: true, operationalReminders: true }, 't1');

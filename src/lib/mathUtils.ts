@@ -1,6 +1,6 @@
 /**
  * Utilitários matemáticos e financeiros com guardrails universais contra
- * divisões por zero, NaN, undefined, null e Infinity no Dental Finance.
+ * divisões por zero, NaN, undefined, null e Infinity no Clinic Finance.
  */
 
 export interface SafeMarginResult {

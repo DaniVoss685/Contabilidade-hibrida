@@ -1,6 +1,6 @@
 /**
  * Helpers canonicos para calculo de data civil e status efetivo em atraso
- * para Contas a Pagar e Contas a Receber no Dental Finance.
+ * para Contas a Pagar e Contas a Receber no Clinic Finance.
  * 
  * Regras Canonicas:
  * 1. Data civil local (YYYY-MM-DD): evita distorcao de timezone UTC.

@@ -169,7 +169,7 @@ Deno.serve(async (req) => {
 
       if (userError || !profiles || profiles.length === 0) {
         return new Response(
-          JSON.stringify({ error: "Usuário não encontrado no sistema Dental Finance ou cadastro inativo." }),
+          JSON.stringify({ error: "Usuário não encontrado no sistema Clinic Finance ou cadastro inativo." }),
           { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -268,7 +268,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    // AÇÃO: TESTAR CONEXÃO GLOBAL (Backend Dental Finance -> Evolution API)
+    // AÇÃO: TESTAR CONEXÃO GLOBAL (Backend Clinic Finance -> Evolution API)
     if (action === "test_global_config") {
       if (!isPlatformAdmin) {
         return new Response(
@@ -546,7 +546,7 @@ Deno.serve(async (req) => {
       let sentCount = 0;
       let expiredCount = 0;
       const pushPayload = JSON.stringify({
-        title: title || "Dental Finance",
+        title: title || "Clinic Finance",
         body: notifBody || "Nova mensagem recebida",
         icon: icon || "/icon-192.png",
         badge: badge || "/favicon-32x32.png",

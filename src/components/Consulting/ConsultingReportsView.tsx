@@ -70,7 +70,7 @@ export const ConsultingReportsView: React.FC<ConsultingReportsViewProps> = ({
               Fechamento Gerencial e Fiscal — Competência {competencyLabel}
             </h3>
             <p className="text-xs text-slate-500">
-              Escritório Contaju • Contabilidade Híbrida & Assessoria Odontológica
+              Escritório Contaju • Contabilidade Híbrida & Assessoria para Clínicas
             </p>
           </div>
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">

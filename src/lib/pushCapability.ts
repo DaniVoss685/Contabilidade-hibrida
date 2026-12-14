@@ -84,12 +84,12 @@ export const PUSH_STATE_COPY: Record<PushCapabilityState, { title: string; hint?
   INSECURE_CONTEXT: { title: 'Notificações exigem conexão segura (HTTPS).', hint: 'Acesse o sistema pelo endereço https oficial.' },
   EMBEDDED_CONTEXT: { title: 'Abra o aplicativo em uma nova aba para ativar notificações.' },
   IOS_NEEDS_INSTALL: {
-    title: 'Instale o Dental Finance para receber notificações mesmo com o aplicativo fechado.',
+    title: 'Instale o Clinic Finance para receber notificações mesmo com o aplicativo fechado.',
   },
   READY_TO_REQUEST: { title: 'Receba avisos mesmo com o aplicativo fechado.' },
   DENIED: {
     title: 'Notificações bloqueadas neste dispositivo',
-    hint: 'Libere nas configurações do navegador/sistema (ícone de cadeado ou Ajustes › Notificações › Dental Finance) e volte aqui.',
+    hint: 'Libere nas configurações do navegador/sistema (ícone de cadeado ou Ajustes › Notificações › Clinic Finance) e volte aqui.',
   },
   SUBSCRIBING: { title: 'Ativando notificações...' },
   SUBSCRIBED: { title: 'Notificações ativadas' },

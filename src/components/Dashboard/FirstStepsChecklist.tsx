@@ -20,6 +20,7 @@ import {
 import { Professional } from '../../types';
 import { NavTab } from '../Layout/Sidebar';
 import { db } from '../../lib/db';
+import { getCouncilLabel } from '../../lib/businessProfile';
 
 interface FirstStepsChecklistProps {
   professional: Professional;
@@ -81,7 +82,7 @@ export const FirstStepsChecklist: React.FC<FirstStepsChecklistProps> = ({
     {
       id: 'step2',
       title: '2. Configurar perfil profissional',
-      description: 'Nome, Clínica, CRO, UF e Especialidade Principal.',
+      description: `Nome, Clínica, ${getCouncilLabel(db.getBusinessProfile())}, UF e Especialidade Principal.`,
       completed: step2Done,
       icon: Building,
       actionLabel: 'Configurar Perfil',
@@ -215,7 +216,7 @@ export const FirstStepsChecklist: React.FC<FirstStepsChecklistProps> = ({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-xs sm:text-sm font-bold text-slate-900">
-                Onboarding Operacional Dental Finance
+                Onboarding Operacional Clinic Finance
               </h3>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
                 {completedCount} de {totalSteps} etapas concluídas ({progressPercent}%)

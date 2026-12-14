@@ -79,7 +79,9 @@ import {
   DEMO_BEFORE_AFTER_PAIRS,
 } from './demoClinicalData';
 import { INITIAL_CHART_OF_ACCOUNTS, applyOperationalGroupTextOverrides } from './chartOfAccountsData';
-import { applySpecialtyToChart, groupTextOverridesFor, resolveBusinessProfile, type BusinessProfile } from './businessProfile';
+import { chartCustomizations, mergeChartOfAccounts } from './chartOfAccountsSync';
+import { setPractitionerRoleLabel } from './permissions';
+import { getProfessionalTerms, applySpecialtyToChart, groupTextOverridesFor, resolveBusinessProfile, type BusinessProfile } from './businessProfile';
 import {
   DEFAULT_TAX_RULES_PF,
   DEFAULT_TAX_RULES_SIMPLES,
@@ -260,7 +262,7 @@ export function getLocalStorageStats(): {
   return { totalBytes, keyCount: keys.length, keys };
 }
 
-// Limpeza emergencial de caches dispensáveis do Dental Finance
+// Limpeza emergencial de caches dispensáveis do Clinic Finance
 export function pruneAllDispensableCaches(): void {
   try {
     if (typeof localStorage === 'undefined') return;
@@ -410,7 +412,7 @@ export function ensureAuthStorageCapacity(requiredBytes: number = 32768): boolea
     return true;
   } catch {}
 
-  // Nível 3: remoção de todos os caches dispensáveis do Dental Finance
+  // Nível 3: remoção de todos os caches dispensáveis do Clinic Finance
   pruneAllDispensableCaches();
   try {
     const probe = 'X'.repeat(requiredBytes);
@@ -953,6 +955,20 @@ export class DentalFinanceDB {
         } catch (budgetHydrateErr) {
           console.warn('[Budgets] Erro ao carregar orçamentos do Supabase:', budgetHydrateErr);
         }
+        // Plano de contas compartilhado: personalizações do banco + o que só existe neste aparelho (nunca perde conta).
+        try {
+          const chart = mergeChartOfAccounts(INITIAL_CHART_OF_ACCOUNTS, res.chartOfAccounts, this.categories);
+          this.categories = chart.merged;
+          saveItem(STORAGE_KEYS.CATEGORIES, this.categories, tenantId);
+          if (chart.toPush) {
+            this.chartSyncPromise = SupabaseService.saveChartOfAccounts(tenantId, chart.toPush);
+            this.chartSyncPromise.then((r) => {
+              if (!r.success) console.warn('[PlanoDeContas] Falha ao sincronizar com o servidor:', r.error);
+            });
+          }
+        } catch (chartErr) {
+          console.warn('[PlanoDeContas] Erro ao sincronizar o plano de contas:', chartErr);
+        }
         if (res.preferences) {
           // O perfil do negócio pode existir só aqui (ex.: clínica nova ainda sem linha no banco, ou gravação
           // que falhou): nunca perder o perfil local só porque o banco ainda não o tem.
@@ -1058,13 +1074,13 @@ export class DentalFinanceDB {
       const clinic = this.registeredClinics.find((c) => c.id === tenantId);
       const defaultOrg: Organization = {
         id: `org_${tenantId}`,
-        name: clinic?.name || 'Minha Clínica Odontológica',
+        name: clinic?.name || 'Minha Clínica',
         tradeName: clinic?.tradeName || clinic?.name || 'Minha Clínica',
         createdAt: clinic?.createdAt || new Date().toISOString(),
       };
       const defaultUser: User = {
         id: `usr_${tenantId}`,
-        name: clinic?.name || 'Cirurgião-Dentista',
+        name: clinic?.name || 'Profissional',
         email: clinic?.email || '',
         role: 'ADMIN',
         orgId: defaultOrg.id,
@@ -1072,7 +1088,7 @@ export class DentalFinanceDB {
       const defaultProf: Professional = {
         id: `prof_${tenantId}`,
         orgId: defaultOrg.id,
-        name: clinic?.name || 'Cirurgião-Dentista',
+        name: clinic?.name || 'Profissional',
         cpf: '',
         cro: clinic?.cro || '',
         croUf: clinic?.croUf || clinic?.uf || 'SP',
@@ -1395,7 +1411,7 @@ export class DentalFinanceDB {
         this.log('AUTH_PROVISIONING', 'AUTH', authData.user.id, `Identidade Supabase válida sem perfil Dental. Provisionando acesso via RPC...`);
         const provRes = await SupabaseService.reconcileOrProvisionDentalUser({
           clinicName: 'Minha Clínica',
-          tradeName: 'Minha Clínica Odontológica',
+          tradeName: 'Minha Clínica',
         });
         if (provRes.success && provRes.tenant_id) {
           userProfile = await SupabaseService.fetchUserProfileByAuthId(authData.user.id, authData.user.email);
@@ -1699,7 +1715,7 @@ export class DentalFinanceDB {
       // Executa reconciliação segura (caso legado) ou provisionamento atômico (novo usuário) via backend RPC
       const provRes = await SupabaseService.reconcileOrProvisionDentalUser({
         clinicName: 'Minha Clínica',
-        tradeName: 'Minha Clínica Odontológica',
+        tradeName: 'Minha Clínica',
       });
 
       if (!provRes.success || !provRes.tenant_id) {
@@ -1732,7 +1748,7 @@ export class DentalFinanceDB {
           clinic: {
             id: tenantId,
             name: provRes.clinic_name || currentOrg.name || 'Minha Clínica',
-            tradeName: provRes.trade_name || currentOrg.tradeName || 'Minha Clínica Odontológica',
+            tradeName: provRes.trade_name || currentOrg.tradeName || 'Minha Clínica',
             cnpj: this.professional.cnpj || '',
             cro: this.professional.cro || '',
             croUf: this.professional.croUf || 'SP',
@@ -1765,7 +1781,7 @@ export class DentalFinanceDB {
       const newClinic: ClinicTenant = {
         id: tenantId,
         name: provRes.clinic_name || 'Minha Clínica',
-        tradeName: provRes.trade_name || 'Minha Clínica Odontológica',
+        tradeName: provRes.trade_name || 'Minha Clínica',
         cnpj: '',
         cro: '',
         croUf: 'SP',
@@ -1924,7 +1940,7 @@ export class DentalFinanceDB {
     }
 
     if (this.storedUsers.some((u) => u.email.toLowerCase() === normalizedEmail)) {
-      return { success: false, error: 'Este e-mail já está cadastrado no Dental Finance.' };
+      return { success: false, error: 'Este e-mail já está cadastrado no Clinic Finance.' };
     }
 
     const salt = generateSalt();
@@ -2400,6 +2416,7 @@ export class DentalFinanceDB {
   private syncChartWithBusinessProfile(tenantId: string = this.activeTenantId) {
     // Textos dos grupos (04, 06, 09, 11...) seguem a área; sem perfil = padrão odontológico de sempre.
     applyOperationalGroupTextOverrides(groupTextOverridesFor(this.preferences?.businessProfile));
+    setPractitionerRoleLabel(getProfessionalTerms(this.preferences?.businessProfile).practitioner);
     const next = applySpecialtyToChart(this.categories, this.preferences?.businessProfile);
     if (next !== this.categories) {
       this.categories = next;
@@ -2503,7 +2520,7 @@ export class DentalFinanceDB {
       return profName;
     }
     const orgName = (this.org?.name || this.org?.tradeName || '').trim();
-    if (orgName && orgName !== 'Clínica sem nome' && orgName !== 'Clínica Odontológica' && orgName !== 'Minha Clínica Odontológica') {
+    if (orgName && orgName !== 'Clínica sem nome' && orgName !== 'Clínica Odontológica' && orgName !== 'Minha Clínica Odontológica' && orgName !== 'Minha Clínica') {
       return orgName;
     }
     const reg = this.registeredClinics.find((c) => c.id === this.activeTenantId);
@@ -3409,7 +3426,7 @@ export class DentalFinanceDB {
 
     const now = new Date().toISOString();
     const finalizedBy = this.currentSession?.user?.id || 'usr_dentist';
-    const finalizedByName = this.currentSession?.user?.name || this.professional?.name || 'Cirurgião-Dentista';
+    const finalizedByName = this.currentSession?.user?.name || this.professional?.name || 'Profissional';
 
     const updated: ClinicalRecord = {
       ...existing,
@@ -3509,7 +3526,7 @@ export class DentalFinanceDB {
       tenantId: this.activeTenantId,
       clinicalRecordId: recordId,
       createdBy: this.currentSession?.user?.id || 'usr_dentist',
-      createdByName: this.currentSession?.user?.name || this.professional?.name || 'Cirurgião-Dentista',
+      createdByName: this.currentSession?.user?.name || this.professional?.name || 'Profissional',
       createdAt: now,
       content: content.trim(),
       reason: reason.trim(),
@@ -3568,7 +3585,7 @@ export class DentalFinanceDB {
 
     const now = new Date().toISOString();
     const voidedBy = this.currentSession?.user?.id || 'usr_dentist';
-    const voidedByName = this.currentSession?.user?.name || this.professional?.name || 'Cirurgião-Dentista';
+    const voidedByName = this.currentSession?.user?.name || this.professional?.name || 'Profissional';
 
     const updated: ClinicalRecord = {
       ...existing,
@@ -5727,6 +5744,27 @@ export class DentalFinanceDB {
   }
 
   // Category Actions
+
+  /** Grava no banco o que a clínica personalizou no plano de contas (para os outros usuários/aparelhos verem). */
+  private chartSyncPromise: Promise<{ success: boolean; error?: string }> = Promise.resolve({ success: true });
+
+  private pushChartOfAccounts() {
+    if (this.isDemoMode || this.activeTenantId === 'tenant_demo') {
+      this.chartSyncPromise = Promise.resolve({ success: true });
+      return;
+    }
+    const customizations = chartCustomizations(this.categories, INITIAL_CHART_OF_ACCOUNTS);
+    this.chartSyncPromise = SupabaseService.saveChartOfAccounts(this.activeTenantId, customizations).catch((e) => ({
+      success: false,
+      error: String(e?.message || e),
+    }));
+  }
+
+  /** Resultado da última sincronização do plano de contas com o servidor (a tela mostra aviso se falhar). */
+  public waitChartSync(): Promise<{ success: boolean; error?: string }> {
+    return this.chartSyncPromise;
+  }
+
   public addCategory(cat: Omit<ExpenseCategory, 'id'>): ExpenseCategory {
     const newCat: ExpenseCategory = {
       ...cat,
@@ -5734,6 +5772,7 @@ export class DentalFinanceDB {
     };
     this.categories = [...this.categories, newCat];
     saveItem(STORAGE_KEYS.CATEGORIES, this.categories);
+    this.pushChartOfAccounts();
     this.log('CRIACAO_CATEGORIA', 'CATEGORY', newCat.id, `Categoria ${newCat.name} adicionada ao Plano de Contas.`);
     this.notify();
     return newCat;
@@ -5742,6 +5781,7 @@ export class DentalFinanceDB {
   public updateCategory(id: string, updates: Partial<ExpenseCategory>) {
     this.categories = this.categories.map((c) => (c.id === id ? { ...c, ...updates } : c));
     saveItem(STORAGE_KEYS.CATEGORIES, this.categories);
+    this.pushChartOfAccounts();
     this.log('ATUALIZACAO_CATEGORIA', 'CATEGORY', id, `Classificação ou atributos da categoria alterados.`);
     this.notify();
   }
@@ -5749,6 +5789,8 @@ export class DentalFinanceDB {
   public resetChartOfAccounts(): ExpenseCategory[] {
     this.categories = [...INITIAL_CHART_OF_ACCOUNTS];
     saveItem(STORAGE_KEYS.CATEGORIES, this.categories);
+    this.syncChartWithBusinessProfile();
+    this.pushChartOfAccounts();
     this.log(
       'RESET_PLANO_CONTAS',
       'CATEGORY',
@@ -6119,7 +6161,7 @@ export class DentalFinanceDB {
     );
 
     const newAppointment: Appointment = {
-      dentistName: appointmentData.dentistName || (appointmentData as any).professionalName || 'Dr(a). Dentista',
+      dentistName: appointmentData.dentistName || (appointmentData as any).professionalName || 'Profissional',
       status: appointmentData.status || 'PENDENTE',
       ...appointmentData,
       procedureId: appointmentData.procedureId || matchedProc?.id,

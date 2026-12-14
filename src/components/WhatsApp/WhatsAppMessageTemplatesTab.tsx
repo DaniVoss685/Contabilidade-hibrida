@@ -25,7 +25,7 @@ const AVAILABLE_VARIABLES = [
   { tag: '{{hora}}', label: 'Horário', example: '14:30' },
   { tag: '{{profissional}}', label: 'Profissional', example: 'Dr. Carlos Eduardo Mendes' },
   { tag: '{{procedimento}}', label: 'Procedimento', example: 'Limpeza e Profilaxia' },
-  { tag: '{{clinica}}', label: 'Nome da Clínica', example: 'Dental Finance Clinic' },
+  { tag: '{{clinica}}', label: 'Nome da Clínica', example: 'Clinic Finance Clinic' },
 ];
 
 const DEFAULT_TEMPLATES = {

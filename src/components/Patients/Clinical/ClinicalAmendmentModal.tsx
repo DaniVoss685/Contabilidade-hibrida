@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ClinicalRecord } from '../../../types';
 import { db } from '../../../lib/db';
+import { getProfessionalTerms } from '../../../lib/businessProfile';
 import { X, History, AlertTriangle, ShieldCheck, FileText } from 'lucide-react';
 
 interface ClinicalAmendmentModalProps {
@@ -85,7 +86,7 @@ export const ClinicalAmendmentModal: React.FC<ClinicalAmendmentModalProps> = ({
           <div className="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-xs text-amber-900 flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div className="leading-relaxed">
-              <strong>Imutabilidade Odontológica (CFO):</strong> O registro original não pode ser alterado ou sobrescrito. A retificação será registrada cronologicamente com identificação do autor, data, hora e justificativa.
+              <strong>Imutabilidade do Registro ({getProfessionalTerms(db.getBusinessProfile()).federalCouncil}):</strong> O registro original não pode ser alterado ou sobrescrito. A retificação será registrada cronologicamente com identificação do autor, data, hora e justificativa.
             </div>
           </div>
 

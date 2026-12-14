@@ -2,7 +2,7 @@
  * appointmentDateUtils.ts
  *
  * Funções canônicas de tratamento de datas e contexto temporal relativo para
- * agendamentos e lembretes de WhatsApp do Dental Finance.
+ * agendamentos e lembretes de WhatsApp do Clinic Finance.
  *
  * Regras:
  * - Toda comparação utiliza o timezone local da clínica (padrão: 'America/Sao_Paulo').

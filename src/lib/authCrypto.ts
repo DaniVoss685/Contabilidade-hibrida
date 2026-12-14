@@ -1,5 +1,5 @@
 /**
- * Dental Finance Secure Cryptography Module
+ * Clinic Finance Secure Cryptography Module
  * 
  * Implements industry-standard password hashing using PBKDF2 with HMAC-SHA-256
  * and 100,000 iterations over a 16-byte cryptographically secure random salt.

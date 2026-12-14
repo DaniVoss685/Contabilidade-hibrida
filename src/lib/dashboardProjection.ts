@@ -1,5 +1,5 @@
 /**
- * Motor Canônico de Projeção Financeira e Fluxo de Caixa do Dental Finance.
+ * Motor Canônico de Projeção Financeira e Fluxo de Caixa do Clinic Finance.
  * Centraliza os cálculos de Realizado (Caixa) vs Projetado (+ A Vencer).
  *
  * REGRAS CANÔNICAS:
@@ -142,7 +142,7 @@ export function getCompetenceDateBounds(competence: string): {
 }
 
 /**
- * Função canônica centralizada para cálculo de projeção e realizado do Dashboard do Dental Finance.
+ * Função canônica centralizada para cálculo de projeção e realizado do Dashboard do Clinic Finance.
  */
 export function calculateDashboardProjection(
   params: DashboardProjectionParams

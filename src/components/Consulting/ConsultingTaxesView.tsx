@@ -36,7 +36,7 @@ export const ConsultingTaxesView: React.FC<ConsultingTaxesViewProps> = ({
       <div>
         <div className="flex items-center gap-2 mb-1">
           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-50 text-emerald-800 border border-emerald-200/80">
-            Inteligência Fiscal Odontológica
+            Inteligência Fiscal para Clínicas
           </span>
           <span className="text-xs text-slate-500">
             Competência: <strong>{competencyLabel}</strong>

@@ -19,7 +19,7 @@ interface DeclaracaoFaturamentoViewProps {
  * Contábilex ATIVA (mesmo gate da base fiscal oficial: fiscalBase.status === 'AVAILABLE' &&
  * fiscalBase.source === 'CONTABILEX'). O faturamento mostrado vem dos snapshots OFICIAIS já
  * publicados pelo Contábilex (gross_revenue por competência — a mesma fonte do Fator R oficial),
- * nunca do lançamento bruto do próprio Dental Finance, porque é esse dado que o contador está
+ * nunca do lançamento bruto do próprio Clinic Finance, porque é esse dado que o contador está
  * assinando como conforme aos registros contábeis, sob responsabilidade técnica dele. A assinatura
  * (nome/CRC/CPF/imagem) é a configuração global cadastrada pelo escritório em Modo Consultoria →
  * Configurações (ver accountantSignatureService.ts) — nunca fabricada aqui.

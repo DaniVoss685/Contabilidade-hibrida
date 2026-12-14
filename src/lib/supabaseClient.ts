@@ -13,6 +13,7 @@ import {
   BankAccount,
   Appointment,
   SystemPreferences,
+  ExpenseCategory,
   AuditLog,
   DentalTenantOption,
   Organization,
@@ -1354,7 +1355,7 @@ export const SupabaseService = {
           clinic_name: c.clinic_name || 'Clínica',
           trade_name: c.trade_name || c.clinic_name || 'Clínica',
           cnpj: c.cnpj || '',
-          owner_name: c.owner_name || 'Cirurgião-Dentista',
+          owner_name: c.owner_name || 'Profissional',
           owner_email: c.owner_email || '',
           owner_phone: c.owner_phone || '',
           monthly_revenue: Number(c.monthly_revenue || 0),
@@ -1576,6 +1577,8 @@ export const SupabaseService = {
     bankAccounts: BankAccount[];
     appointments: Appointment[];
     preferences: SystemPreferences | null;
+    /** Personalizações do plano de contas gravadas no banco (null = clínica nunca sincronizou). */
+    chartOfAccounts: ExpenseCategory[] | null;
     auditLogs: AuditLog[];
     error: string | null;
   }> {
@@ -1655,6 +1658,10 @@ export const SupabaseService = {
       bankAccounts: banksRes.data ? banksRes.data.map(mapDbBankAccountToApp) : null,
       appointments: apptsRes.data ? apptsRes.data.map(mapDbAppointmentToApp) : null,
       preferences: prefsRes.data && prefsRes.data.length > 0 ? mapDbPreferencesToApp(prefsRes.data[0]) : null,
+      chartOfAccounts:
+        prefsRes.data && prefsRes.data.length > 0 && Array.isArray(prefsRes.data[0].chart_of_accounts)
+          ? prefsRes.data[0].chart_of_accounts
+          : null,
       auditLogs: (logsRes.data || []).map(mapDbAuditLogToApp),
       error,
     };
@@ -2506,6 +2513,20 @@ export const SupabaseService = {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
       body: payload,
+    });
+    return { success: !error, error: error || undefined };
+  },
+
+  /**
+   * Grava as personalizações do plano de contas da clínica (contas novas e alterações). Só mexe na coluna
+   * chart_of_accounts: o resto das preferências da linha fica como está.
+   */
+  async saveChartOfAccounts(tenantId: string, customizations: ExpenseCategory[]): Promise<{ success: boolean; error?: string }> {
+    await this.ensureTenantExists(tenantId);
+    const { error } = await supabaseFetch('df_system_preferences?on_conflict=tenant_id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: { tenant_id: tenantId, chart_of_accounts: customizations, updated_at: new Date().toISOString() },
     });
     return { success: !error, error: error || undefined };
   },

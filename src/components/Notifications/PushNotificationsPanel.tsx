@@ -17,13 +17,13 @@ export const InstallGuideSheet: React.FC<{ onClose: () => void }> = ({ onClose }
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Instale o Dental Finance"
+      aria-label="Instale o Clinic Finance"
       onClick={(e) => e.stopPropagation()}
       className="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-base font-bold text-slate-900">Instale o Dental Finance</h3>
+          <h3 className="text-base font-bold text-slate-900">Instale o Clinic Finance</h3>
           <p className="text-xs text-slate-500 mt-0.5">No iPhone, as notificações só funcionam no app instalado.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Fechar" className="tap-target -mr-2 -mt-1 text-slate-400 rounded-xl hover:bg-slate-100 cursor-pointer">
@@ -33,7 +33,7 @@ export const InstallGuideSheet: React.FC<{ onClose: () => void }> = ({ onClose }
       <ol className="mt-4 space-y-3 text-sm text-slate-700">
         <li className="flex gap-3"><Share className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" /><span>1. Toque em <strong>Compartilhar</strong> (na barra do Safari).</span></li>
         <li className="flex gap-3"><PlusSquare className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" /><span>2. Escolha <strong>Adicionar à Tela de Início</strong>.</span></li>
-        <li className="flex gap-3"><Smartphone className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" /><span>3. Abra o Dental Finance pelo <strong>novo ícone</strong>.</span></li>
+        <li className="flex gap-3"><Smartphone className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" /><span>3. Abra o Clinic Finance pelo <strong>novo ícone</strong>.</span></li>
         <li className="flex gap-3"><BellRing className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" /><span>4. Dentro do app, toque em <strong>Ativar notificações</strong>.</span></li>
       </ol>
       <button type="button" onClick={onClose} className="mt-5 w-full min-h-[44px] rounded-xl bg-emerald-600 text-white font-bold text-sm cursor-pointer">

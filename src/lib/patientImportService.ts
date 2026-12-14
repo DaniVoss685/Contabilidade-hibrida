@@ -405,7 +405,7 @@ export async function executePatientImport(
           await db.addClinicalRecord({
             patientId: existingPatientId,
             professionalId: db.getProfessional()?.id || 'prof_01',
-            professionalName: db.getProfessional()?.name || 'Cirurgião-Dentista',
+            professionalName: db.getProfessional()?.name || 'Profissional',
             recordType: mappedRecord.recordType || 'EVOLUCAO',
             recordDate: mappedRecord.recordDate || new Date().toISOString().split('T')[0],
             evolution: mappedRecord.evolution,
@@ -444,7 +444,7 @@ export async function executePatientImport(
             await db.addClinicalRecord({
               patientId: res.patient.id,
               professionalId: db.getProfessional()?.id || 'prof_01',
-              professionalName: db.getProfessional()?.name || 'Cirurgião-Dentista',
+              professionalName: db.getProfessional()?.name || 'Profissional',
               recordType: mappedRecord.recordType || 'EVOLUCAO',
               recordDate: mappedRecord.recordDate || new Date().toISOString().split('T')[0],
               evolution: mappedRecord.evolution,

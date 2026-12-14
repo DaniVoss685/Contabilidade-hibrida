@@ -474,7 +474,7 @@ export const WhatsAppContextDrawer: React.FC<WhatsAppContextDrawerProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-purple-900 leading-relaxed font-medium">
-                  Esta conversa é um grupo coletivo de WhatsApp. Grupos não são associados a cadastros de pacientes individuais nem a agendamentos odontológicos.
+                  Esta conversa é um grupo coletivo de WhatsApp. Grupos não são associados a cadastros de pacientes individuais nem a agendamentos.
                 </p>
               </div>
             ) : (
@@ -712,7 +712,7 @@ export const WhatsAppContextDrawer: React.FC<WhatsAppContextDrawerProps> = ({
                         Dr(a).{' '}
                         {nextAppointment.dentistName ||
                           nextAppointment.professionalName ||
-                          'Cirurgião Dentista'}
+                          'Profissional'}
                       </p>
                     </div>
 

@@ -1,7 +1,7 @@
 /**
  * DENTAL FINANCE - SERVIÇO DE INTEGRAÇÃO CONTÁBILEX (FASE 1)
  *
- * Repositório: Dental Finance (Contabilidade-hibrida dentista)
+ * Repositório: Clinic Finance (Contabilidade-hibrida dentista)
  * Conexão segura via RPC e tabelas de integração dedicadas.
  * Blindagem total: não consome senhas ou dados fiscais confidenciais de outras tabelas.
  */
@@ -88,7 +88,7 @@ export const ContabilexIntegrationService = {
   formatCnpj,
 
   /**
-   * Solicita vínculo de integração do Dental Finance com o Contábilex via CNPJ da clínica.
+   * Solicita vínculo de integração do Clinic Finance com o Contábilex via CNPJ da clínica.
    * Cria/atualiza registro com status 'PENDING' para aprovação pelo operador contábil.
    */
   async requestLink(
@@ -102,7 +102,7 @@ export const ContabilexIntegrationService = {
     }
 
     if (!dentalTenantId || dentalTenantId === 'tenant_demo') {
-      return { success: false, error: 'Vínculo oficial requer uma clínica autenticada no Dental Finance.' };
+      return { success: false, error: 'Vínculo oficial requer uma clínica autenticada no Clinic Finance.' };
     }
 
     const payload = {

@@ -199,7 +199,7 @@ export const ConsultingBar: React.FC<ConsultingBarProps> = ({
                               {clinic.clinic_name}
                             </div>
                             <div className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-                              {clinic.owner_name || clinic.trade_name || clinic.owner_email || 'Cirurgião-Dentista'}
+                              {clinic.owner_name || clinic.trade_name || clinic.owner_email || 'Responsável'}
                             </div>
                           </div>
 

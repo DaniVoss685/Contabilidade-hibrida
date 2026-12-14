@@ -6,7 +6,7 @@
       <stop offset="100%" stop-color="#14b8a6" />
     </linearGradient>
   </defs>
-  <!-- Fundo quadrado verde com cantos arredondados oficial do Dental Finance -->
+  <!-- Fundo quadrado verde com cantos arredondados oficial do Clinic Finance -->
   <rect width="512" height="512" rx="112" ry="112" fill="url(#df-gradient)" />
 
   <!-- Símbolo Odontológico / Stethoscope oficial centralizado -->

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Calendar, Clock, User, Stethoscope, FileText, Send, CheckCircle2, ArrowRight, AlertCircle, MessageCircle } from 'lucide-react';
 import { db } from '../../lib/db';
+import { getCouncilLabel, getProfessionalTerms } from '../../lib/businessProfile';
 import { Patient, DentalProcedure, Appointment, AppointmentStatus, AppointmentOrigin, ClinicalProfessional, Budget } from '../../types';
 import { summarizeBudgetItemNames } from '../../lib/budgets';
 import { shouldFillFromCatalog } from '../../lib/procedurePriceFill';
@@ -652,8 +653,8 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   // Restrito aos profissionais habilitados para o procedimento selecionado (eligibleProfessionals).
   const professionalOptions = eligibleProfessionals.map((p) => ({
     value: p.id,
-    label: p.cro ? `${p.name} (CRO-${p.croUf || 'SP'} ${p.cro})` : p.name,
-    description: p.especialidade || 'Cirurgião-Dentista',
+    label: p.cro ? `${p.name} (${getCouncilLabel(db.getBusinessProfile())}-${p.croUf || 'SP'} ${p.cro})` : p.name,
+    description: p.especialidade || getProfessionalTerms(db.getBusinessProfile()).practitioner,
   }));
 
   // Render return conditionally ONLY AFTER all hooks are declared
@@ -672,10 +673,10 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
               <div>
                 <h2 className="text-lg font-bold text-slate-800">
                   {appointmentToEdit
-                    ? 'Editar Consulta Odontológica'
+                    ? `Editar ${getProfessionalTerms(db.getBusinessProfile()).encounter}`
                     : rescheduleFromAppointment
-                    ? 'Reagendar Consulta Odontológica'
-                    : 'Nova Consulta Odontológica'}
+                    ? `Reagendar ${getProfessionalTerms(db.getBusinessProfile()).encounter}`
+                    : `Nova ${getProfessionalTerms(db.getBusinessProfile()).encounter}`}
                 </h2>
                 <p className="text-xs text-slate-500">
                   {rescheduleFromAppointment
@@ -968,7 +969,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
                       <span className="font-semibold">{eligibleProfessionals[0].name}</span>
                       {eligibleProfessionals[0]?.cro && (
                         <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600 ml-auto">
-                          CRO-{eligibleProfessionals[0].croUf} {eligibleProfessionals[0].cro}
+                          {getCouncilLabel(db.getBusinessProfile())}-{eligibleProfessionals[0].croUf} {eligibleProfessionals[0].cro}
                         </span>
                       )}
                     </div>

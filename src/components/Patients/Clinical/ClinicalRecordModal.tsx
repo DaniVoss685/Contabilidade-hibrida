@@ -8,6 +8,7 @@ import {
   ClinicalProfessional,
 } from '../../../types';
 import { db } from '../../../lib/db';
+import { getCouncilLabel, getProfessionalTerms } from '../../../lib/businessProfile';
 import { uploadClinicalAttachment, validateClinicalFile } from '../../../lib/storageService';
 import { defaultProfessionalId } from '../../../lib/professionalScheduling';
 import { CustomSelect, SelectOption } from '../../UI/CustomSelect';
@@ -38,7 +39,7 @@ interface ClinicalRecordModalProps {
 }
 
 const RECORD_TYPE_OPTIONS: SelectOption[] = [
-  { value: 'PROCEDIMENTO', label: 'Procedimento Clínico / Cirúrgico', description: 'Execução de procedimento odontológico' },
+  { value: 'PROCEDIMENTO', label: 'Procedimento Clínico / Cirúrgico', description: 'Execução de procedimento clínico' },
   { value: 'CONSULTA_INICIAL', label: 'Consulta Inicial', description: 'Primeira consulta e acolhimento do paciente' },
   { value: 'AVALIACAO', label: 'Avaliação Clínica / Diagnóstico', description: 'Exame de diagnóstico e planejamento' },
   { value: 'RETORNO', label: 'Retorno / Revisão Pós-Operatória', description: 'Consulta de acompanhamento e revisão' },
@@ -277,7 +278,7 @@ export const ClinicalRecordModal: React.FC<ClinicalRecordModalProps> = ({
           tenantId: activeTenant,
           patientId: patient.id,
           professionalId: chosenProfessional?.id || professional?.id || 'prof_01',
-          professionalName: chosenProfessional?.name || professional?.name || 'Cirurgião-Dentista',
+          professionalName: chosenProfessional?.name || professional?.name || getProfessionalTerms(db.getBusinessProfile()).practitioner,
           professionalCro: chosenProfessional
             ? (chosenProfessional.cro ? `${chosenProfessional.croUf || 'SP'} ${chosenProfessional.cro}` : undefined)
             : (professional?.cro ? `${professional.croUf || 'SP'} ${professional.cro}` : undefined),
@@ -296,7 +297,7 @@ export const ClinicalRecordModal: React.FC<ClinicalRecordModalProps> = ({
           continuationDate: continuationRecord ? continuationRecord.recordDate : undefined,
           status: targetStatus,
           createdBy: user?.id || 'usr_01',
-          createdByName: user?.name || 'Cirurgião-Dentista',
+          createdByName: user?.name || getProfessionalTerms(db.getBusinessProfile()).practitioner,
         });
 
         if (!newRecordRes.success || !newRecordRes.record) {
@@ -356,7 +357,7 @@ export const ClinicalRecordModal: React.FC<ClinicalRecordModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-800">
-                {recordToEdit ? 'Editar Rascunho de Evolução' : 'Nova Evolução Clínica Odontológica'}
+                {recordToEdit ? 'Editar Rascunho de Evolução' : 'Nova Evolução Clínica'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Paciente: <strong className="text-slate-700">{patient.name}</strong> • CPF: {patient.cpf || 'Não informado'}
@@ -491,7 +492,7 @@ export const ClinicalRecordModal: React.FC<ClinicalRecordModalProps> = ({
                     required
                     options={clinicalProfessionals.map((p) => ({
                       value: p.id,
-                      label: p.cro ? `${p.name} (CRO-${p.croUf || 'SP'} ${p.cro})` : p.name,
+                      label: p.cro ? `${p.name} (${getCouncilLabel(db.getBusinessProfile())}-${p.croUf || 'SP'} ${p.cro})` : p.name,
                       description: p.especialidade || undefined,
                     }))}
                     value={selectedProfessionalId}
@@ -588,7 +589,7 @@ export const ClinicalRecordModal: React.FC<ClinicalRecordModalProps> = ({
                   className="w-full text-xs font-medium rounded-xl border border-amber-200 p-3 bg-white text-slate-900 focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 focus:outline-none transition-all font-sans leading-relaxed"
                 />
                 <p className="text-[11px] text-amber-700">
-                  Síntese de conclusão do plano de tratamento ou concessão de alta clínica odontológica.
+                  Síntese de conclusão do plano de tratamento ou concessão de alta clínica.
                 </p>
               </div>
             )}
@@ -727,8 +728,8 @@ export const ClinicalRecordModal: React.FC<ClinicalRecordModalProps> = ({
               <User className="w-3.5 h-3.5" />
             </div>
             <span>
-              Profissional: <strong className="text-slate-800">{professional?.name || 'Cirurgião-Dentista'}</strong>
-              {professional?.cro ? ` • CRO-${professional.croUf || 'SP'} ${professional.cro}` : ''}
+              Profissional: <strong className="text-slate-800">{professional?.name || 'Profissional'}</strong>
+              {professional?.cro ? ` • ${getCouncilLabel(db.getBusinessProfile())}-${professional.croUf || 'SP'} ${professional.cro}` : ''}
             </span>
           </div>
 

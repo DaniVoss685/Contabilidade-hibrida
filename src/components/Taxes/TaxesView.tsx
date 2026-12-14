@@ -452,12 +452,12 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
     const resolvedTenant = db.getActiveTenantId();
 
     if (currentStatus === 'AUTH_LOADING') {
-      toast.error('Identificando clínica no Dental Finance... Aguarde um instante.');
+      toast.error('Identificando clínica no Clinic Finance... Aguarde um instante.');
       return;
     }
 
     if (currentStatus === 'DEMO') {
-      toast.error('Vínculo oficial requer uma clínica autenticada no Dental Finance.');
+      toast.error('Vínculo oficial requer uma clínica autenticada no Clinic Finance.');
       return;
     }
 
@@ -544,7 +544,7 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
       activeTenantId,
       selectedReviewSnapshot.competency,
       selectedReviewSnapshot.version,
-      currentSession?.user?.name || professional.name || 'Dentista Titular',
+      currentSession?.user?.name || professional.name || 'Responsável Titular',
       reviewNotes
     );
     setIsSubmittingReview(false);
@@ -1619,7 +1619,7 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
 
           <div className="mt-4 p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
             <strong>Fundamentação Legal:</strong> Artigo 18, § 5º-J e 5º-M da Lei Complementar nº 123/2006.
-            Atividades odontológicas (CNAE 8630-5/04) são tributadas originariamente pelo Anexo V, mas
+            Atividades de saúde sujeitas ao Fator R (como a odontologia, CNAE 8630-5/04) são tributadas originariamente pelo Anexo V, mas
             migram para o benéfico Anexo III caso a razão entre folha e faturamento seja igual ou superior a 28%.
           </div>
         </div>
@@ -1892,7 +1892,7 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
                         />
                       </div>
                       <span className="text-[10px] text-slate-400 mt-1 block">
-                        Valor de referência para a remuneração mensal do sócio dentista
+                        Valor de referência para a remuneração mensal do sócio profissional
                       </span>
                     </div>
 
@@ -2205,7 +2205,7 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
                         {tenantAuthStatus === 'AUTH_LOADING' && (
                           <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs flex items-center gap-2">
                             <Loader2 className="w-4 h-4 animate-spin text-blue-600 shrink-0" />
-                            <span>Identificando clínica no Dental Finance...</span>
+                            <span>Identificando clínica no Clinic Finance...</span>
                           </div>
                         )}
 
@@ -2215,7 +2215,7 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
                             <div className="space-y-1">
                               <span className="font-bold block">Modo Demonstração Ativo</span>
                               <p className="text-[11px] text-amber-800 leading-relaxed">
-                                O vínculo oficial com o Escritório Contaju está disponível exclusivamente para clínicas com cadastro autenticado no Dental Finance. Para solicitar a conexão real, faça login com a conta da sua clínica.
+                                O vínculo oficial com o Escritório Contaju está disponível exclusivamente para clínicas com cadastro autenticado no Clinic Finance. Para solicitar a conexão real, faça login com a conta da sua clínica.
                               </p>
                             </div>
                           </div>
@@ -2234,7 +2234,7 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
                           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex items-start gap-2">
                             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                             <p className="text-[11px] text-rose-800 leading-relaxed">
-                              Sessão não identificada. Realize o login no Dental Finance para solicitar o vínculo contábil.
+                              Sessão não identificada. Realize o login no Clinic Finance para solicitar o vínculo contábil.
                             </p>
                           </div>
                         )}

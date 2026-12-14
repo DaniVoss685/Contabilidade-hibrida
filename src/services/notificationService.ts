@@ -1,5 +1,5 @@
 /**
- * Serviço de Notificações Globais, Som Sintético e Web Push do Dental Finance
+ * Serviço de Notificações Globais, Som Sintético e Web Push do Clinic Finance
  * Suporta:
  * 1. Web Audio API (som harmônico suave sintetizado, sem dependência de arquivo de áudio ou falha 404)
  * 2. Notification API (alertas nativos do navegador quando em background)

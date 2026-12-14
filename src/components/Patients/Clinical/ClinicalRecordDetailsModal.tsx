@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { printClinicalDossier } from '../../../lib/clinicalPdfService';
 import { db } from '../../../lib/db';
+import { getCouncilLabel, getProfessionalTerms } from '../../../lib/businessProfile';
 import { useResolvedFileUrl } from '../../../hooks/useResolvedFileUrl';
 import { isImageFile } from '../../../lib/storageService';
 
@@ -282,8 +283,8 @@ export const ClinicalRecordDetailsModal: React.FC<ClinicalRecordDetailsModalProp
           <div className="text-xs text-slate-500 flex items-center gap-2">
             <User className="w-4 h-4 text-slate-400" />
             <span>
-              Profissional: <strong className="text-slate-700">{record.professionalName || 'Cirurgião-Dentista'}</strong>
-              {record.professionalCro ? ` • CRO-${record.professionalCro}` : ''}
+              Profissional: <strong className="text-slate-700">{record.professionalName || 'Profissional'}</strong>
+              {record.professionalCro ? ` • ${getCouncilLabel(db.getBusinessProfile())}-${record.professionalCro}` : ''}
             </span>
           </div>
           <button

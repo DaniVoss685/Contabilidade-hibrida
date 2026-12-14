@@ -136,7 +136,7 @@ export const ConsultingPortfolioDashboard: React.FC<
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Top Banner de Contexto da Carteira - Harmonizado no padrão Dental Finance */}
+      {/* Top Banner de Contexto da Carteira - Harmonizado no padrão Clinic Finance */}
       <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -461,7 +461,7 @@ export const ConsultingPortfolioDashboard: React.FC<
               Carteira de Clínicas Supervisionadas
             </h3>
             <p className="text-xs text-slate-500">
-              Listagem analítica com opções de inspeção rápida de resumo ou acesso integral ao Dental Finance da clínica.
+              Listagem analítica com opções de inspeção rápida de resumo ou acesso integral ao Clinic Finance da clínica.
             </p>
           </div>
 
@@ -738,7 +738,7 @@ export const ConsultingPortfolioDashboard: React.FC<
                           <button
                             onClick={() => onAccessClinic(client.tenant_id, client.clinic_name)}
                             className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs inline-flex items-center gap-1.5 transition-all shadow-2xs hover:shadow-xs cursor-pointer group/btn"
-                            title="Entrar no ambiente completo da clínica no Dental Finance"
+                            title="Entrar no ambiente completo da clínica no Clinic Finance"
                           >
                             <LogIn className="w-3.5 h-3.5" />
                             <span>Acessar Clínica</span>

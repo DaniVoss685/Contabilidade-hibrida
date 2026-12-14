@@ -478,7 +478,7 @@ export const PatientSummaryTab: React.FC<PatientSummaryTabProps> = ({
 
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
             <span>
-              Profissional: {latestRecord.professionalName || 'Cirurgião-Dentista'}
+              Profissional: {latestRecord.professionalName || 'Profissional'}
               {latestRecord.professionalCro ? ` • ${latestRecord.professionalCro}` : ''}
             </span>
             {onSelectRecordDetails && (
@@ -496,7 +496,7 @@ export const PatientSummaryTab: React.FC<PatientSummaryTabProps> = ({
           <FileText className="w-10 h-10 text-slate-400 mx-auto mb-2" />
           <p className="text-sm font-medium text-slate-700">Nenhum atendimento clínico registrado</p>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            Comece registrando a consulta inicial, avaliação ou evolução do paciente para manter o prontuário odontológico completo.
+            Comece registrando a consulta inicial, avaliação ou evolução do paciente para manter o prontuário completo.
           </p>
           <button
             onClick={onOpenNewRecordModal}

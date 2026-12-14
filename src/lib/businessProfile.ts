@@ -708,6 +708,131 @@ export function getEncounterLabel(profile?: Partial<BusinessProfile> | null): st
 }
 
 // ---------------------------------------------------------------------------
+// Vocabulário da profissão (nada de "dentista" fixo nas telas)
+// ---------------------------------------------------------------------------
+
+export interface ProfessionalTerms {
+  /** Sigla do conselho regional (CRO, CRM, CRP, CRN, CREFITO). */
+  council: string;
+  /** Conselho federal (CFO, CFM, CFP, CFN, COFFITO). */
+  federalCouncil: string;
+  /** Nome do profissional por extenso ("Cirurgião(ã)-Dentista", "Médico(a)", "Psicólogo(a)"...). */
+  practitioner: string;
+  /** Forma curta ("Dentista", "Médico(a)"...). */
+  practitionerShort: string;
+  /** Plural em minúsculas ("dentistas", "médicos"...). */
+  practitionerPlural: string;
+  /** "Consulta" | "Sessão" | "Atendimento". */
+  encounter: string;
+  /** Adjetivo da área no masculino/feminino ("odontológico/odontológica", "médico/médica"...). */
+  adjective: string;
+  adjectiveFem: string;
+  /** Código de ética da profissão, para textos de documentos. */
+  ethicsCode: string;
+  /** Texto padrão do campo "Especialidade principal" quando o usuário ainda não preencheu. */
+  defaultSpecialtyText: string;
+}
+
+const MEDICAL_TERMS = {
+  council: 'CRM',
+  federalCouncil: 'CFM',
+  practitioner: 'Médico(a)',
+  practitionerShort: 'Médico(a)',
+  practitionerPlural: 'médicos',
+  adjective: 'médico',
+  adjectiveFem: 'médica',
+  ethicsCode: 'Código de Ética Médica',
+};
+
+const TERMS_BY_FAMILY: Record<string, Omit<ProfessionalTerms, 'encounter' | 'defaultSpecialtyText'>> = {
+  ODONTOLOGIA: {
+    council: 'CRO',
+    federalCouncil: 'CFO',
+    practitioner: 'Cirurgião(ã)-Dentista',
+    practitionerShort: 'Dentista',
+    practitionerPlural: 'dentistas',
+    adjective: 'odontológico',
+    adjectiveFem: 'odontológica',
+    ethicsCode: 'Código de Ética Odontológica',
+  },
+  MEDICA: MEDICAL_TERMS,
+  PSICOLOGIA: {
+    council: 'CRP',
+    federalCouncil: 'CFP',
+    practitioner: 'Psicólogo(a)',
+    practitionerShort: 'Psicólogo(a)',
+    practitionerPlural: 'psicólogos',
+    adjective: 'psicológico',
+    adjectiveFem: 'psicológica',
+    ethicsCode: 'Código de Ética Profissional do Psicólogo',
+  },
+  NUTRICAO: {
+    council: 'CRN',
+    federalCouncil: 'CFN',
+    practitioner: 'Nutricionista',
+    practitionerShort: 'Nutricionista',
+    practitionerPlural: 'nutricionistas',
+    adjective: 'nutricional',
+    adjectiveFem: 'nutricional',
+    ethicsCode: 'Código de Ética e de Conduta do Nutricionista',
+  },
+  FISIOTERAPIA: {
+    council: 'CREFITO',
+    federalCouncil: 'COFFITO',
+    practitioner: 'Fisioterapeuta',
+    practitionerShort: 'Fisioterapeuta',
+    practitionerPlural: 'fisioterapeutas',
+    adjective: 'fisioterapêutico',
+    adjectiveFem: 'fisioterapêutica',
+    ethicsCode: 'Código de Ética Profissional de Fisioterapia e Terapia Ocupacional',
+  },
+  OUTRA: {
+    council: 'Conselho',
+    federalCouncil: 'Conselho federal',
+    practitioner: 'Profissional',
+    practitionerShort: 'Profissional',
+    practitionerPlural: 'profissionais',
+    adjective: 'clínico',
+    adjectiveFem: 'clínica',
+    ethicsCode: 'código de ética da profissão',
+  },
+};
+
+function termsFamily(id: SpecialtyId): string {
+  if (id === 'ODONTOLOGIA' || id === 'PSICOLOGIA' || id === 'NUTRICAO' || id === 'FISIOTERAPIA' || id === 'OUTRA') return id;
+  return 'MEDICA';
+}
+
+/**
+ * Vocabulário da profissão da clínica. Sem perfil = odontologia (como sempre foi).
+ * Use isto em vez de escrever "dentista", "CRO" ou "odontológico" numa tela.
+ */
+export function getProfessionalTerms(profile?: Partial<BusinessProfile> | null): ProfessionalTerms {
+  const p = resolveBusinessProfile(profile);
+  const base = TERMS_BY_FAMILY[termsFamily(p.specialty)];
+  return {
+    ...base,
+    // Sigla do conselho vem sempre da própria especialidade (ex.: CRM para todas as médicas).
+    council: SPECIALTIES[p.specialty].council === 'Conselho' ? base.council : SPECIALTIES[p.specialty].council,
+    encounter: SPECIALTIES[p.specialty].encounter,
+    defaultSpecialtyText: p.specialty === 'ODONTOLOGIA' ? 'Cirurgião-Dentista / Clínica Geral' : getSpecialtyLabel(p),
+  };
+}
+
+/** "CRM-SP 12345" / "CRO-SP 98765"; só o que existir (sem número devolve ''). */
+export function formatCouncilRegistration(
+  profile: Partial<BusinessProfile> | null | undefined,
+  uf?: string | null,
+  number?: string | null
+): string {
+  const n = (number || '').trim();
+  if (!n) return '';
+  const council = getCouncilLabel(profile);
+  const u = (uf || '').trim();
+  return `${council}${u ? `-${u}` : ''} ${n}`;
+}
+
+// ---------------------------------------------------------------------------
 // Categorias de procedimento
 // ---------------------------------------------------------------------------
 
@@ -849,7 +974,7 @@ function isKnownGroupName(code: string, name: string): boolean {
   return false;
 }
 
-function isKnownDefaultChartName(id: string, name: string): boolean {
+export function isKnownDefaultChartName(id: string, name: string): boolean {
   if (DENTAL_CHART_NAMES[id] === name) return true;
   // O arquivo do plano de contas original usa vírgulas em alguns nomes (ex.: "(resinas, adesivos)").
   // Compara sem pontuação para tolerar essas variações.

@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { Professional, Organization } from '../../types';
 import { formatCpf, formatCnpj } from '../../lib/masks';
+import { getProfessionalTerms } from '../../lib/businessProfile';
+import { db } from '../../lib/db';
 import { NotificationBellDropdown } from '../Notifications/NotificationBellDropdown';
 
 interface HeaderProps {
@@ -114,7 +116,7 @@ export const Header: React.FC<HeaderProps> = ({
               {professional.cro && (
                 <>
                   <span className="opacity-40">•</span>
-                  <span>CRO-{professional.croUf} {professional.cro}</span>
+                  <span>{getProfessionalTerms(db.getBusinessProfile()).council}-{professional.croUf} {professional.cro}</span>
                 </>
               )}
             </p>

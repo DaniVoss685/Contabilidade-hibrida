@@ -184,7 +184,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
         return;
       }
 
-      toast.success(`Bem-vindo ao Dental Finance, ${res.session.user.name}!`);
+      toast.success(`Bem-vindo ao Clinic Finance, ${res.session.user.name}!`);
       onLoginSuccess(res.session.user);
     } catch (err: any) {
       setIsLoading(false);
@@ -248,7 +248,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
         return;
       }
 
-      toast.success(`Acesso criado com sucesso! Bem-vindo ao Dental Finance.`);
+      toast.success(`Acesso criado com sucesso! Bem-vindo ao Clinic Finance.`);
       onLoginSuccess(res.session.user);
     } catch (err: any) {
       setIsLoading(false);
@@ -404,7 +404,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
 
       {/* Decorative Ambient Mesh Gradient Orbs & Subtle Financial Data Layer */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
-        {/* Soft Emerald Mesh (Dental Finance) */}
+        {/* Soft Emerald Mesh (Clinic Finance) */}
         <div
           className="ambient-orb-1 absolute -top-24 -right-24 sm:top-[-10%] sm:right-[10%] w-[550px] sm:w-[720px] h-[550px] sm:h-[720px] rounded-full bg-emerald-400/10 blur-[100px] pointer-events-none"
         />
@@ -453,7 +453,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
           {/* Top Badge Sotaque Contábil */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/90 border border-emerald-200/70 text-[11px] font-bold text-emerald-800 tracking-wide shadow-2xs">
             <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span>Contabilidade Híbrida Odontológica</span>
+            <span>Contabilidade Híbrida para Clínicas</span>
           </div>
 
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-600/25 ring-4 ring-emerald-50">
@@ -461,7 +461,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
           </div>
           <div>
             <span className="text-2xl font-black tracking-tight text-slate-900 flex items-center justify-center gap-1.5">
-              Dental <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">Finance</span>
+              Clinic <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">Finance</span>
             </span>
             <span className="block text-[11px] font-semibold text-slate-500 uppercase tracking-widest mt-0.5">
               Gestão Tributária & Clínica de Alta Performance
@@ -494,7 +494,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
                 Acesse sua Clínica
               </h2>
               <p className="text-xs text-slate-500">
-                Entre para continuar no Dental Finance.
+                Entre para continuar no Clinic Finance.
               </p>
             </div>
 
@@ -645,7 +645,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
                     Criar seu acesso
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Crie suas credenciais para acessar o Dental Finance.
+                    Crie suas credenciais para acessar o Clinic Finance.
                   </p>
                 </div>
               </div>
@@ -660,7 +660,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
                         Este e-mail já possui uma conta na plataforma.
                       </p>
                       <p className="text-xs text-amber-800 mt-1 leading-relaxed">
-                        Sua conta de acesso do Contábilex / Contaju é válida no Dental Finance. Entre com sua senha oficial para ativar e provisionar seu consultório odontológico imediatamente.
+                        Sua conta de acesso do Contábilex / Contaju é válida no Clinic Finance. Entre com sua senha oficial para ativar e provisionar seu consultório imediatamente.
                       </p>
                     </div>
                   </div>
@@ -669,7 +669,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
                     onClick={handleGoToLoginWithExistingEmail}
                     className="w-full py-2.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                   >
-                    <span>Entrar para ativar o acesso ao Dental Finance</span>
+                    <span>Entrar para ativar o acesso ao Clinic Finance</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -1212,7 +1212,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
                 </button>
                 <div>
                   <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-                    Suporte Técnico Dental Finance
+                    Suporte Técnico Clinic Finance
                   </h2>
                   <p className="text-xs text-slate-500">
                     Acesso administrativo com auditoria rigorosa de ações

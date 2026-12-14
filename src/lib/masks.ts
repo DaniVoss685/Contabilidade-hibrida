@@ -1,4 +1,4 @@
-// Masking and Formatting utilities for Brazilian Dental Finance
+// Masking and Formatting utilities for Brazilian Clinic Finance
 
 export function formatCurrency(value: number | undefined | null): string {
   if (value === undefined || value === null || isNaN(value) || !isFinite(value)) {

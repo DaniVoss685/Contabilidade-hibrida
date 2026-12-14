@@ -124,7 +124,7 @@ export const PricingSettingsCard: React.FC<{ onSaved?: () => void }> = ({ onSave
             error={errors.clinicalHourRate}
             id="pricing-hour-rate"
           />
-          <p className="text-[10px] text-slate-500 mt-1">Quanto vale a hora do dentista na cadeira.</p>
+          <p className="text-[10px] text-slate-500 mt-1">Quanto vale a hora do profissional no atendimento.</p>
         </div>
         <div>
           <CurrencyInput

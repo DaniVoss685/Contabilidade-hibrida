@@ -1,4 +1,4 @@
-// Types for Dental Finance - Hybrid Tax & Financial SaaS for Brazilian Dentists
+// Types for Clinic Finance - Hybrid Tax & Financial SaaS for Brazilian Dentists
 
 export type TaxOrigin = 'CPF' | 'CNPJ';
 export type ExpenseEntity = 'CPF' | 'CNPJ';

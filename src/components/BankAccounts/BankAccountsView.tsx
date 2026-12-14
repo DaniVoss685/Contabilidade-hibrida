@@ -283,7 +283,7 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
             Princípio Contábil da Entidade & Proteção Fiscal
           </p>
           <p className="text-slate-600 leading-relaxed">
-            A legislação da Receita Federal e as normas contábeis exigem a segregação absoluta entre as finanças pessoais do cirurgião-dentista (PF - Carnê-Leão) e as da clínica odontológica (PJ - Simples Nacional). Utilizar contas separadas elimina o risco de confusão patrimonial e autuações fiscais.
+            A legislação da Receita Federal e as normas contábeis exigem a segregação absoluta entre as finanças pessoais do profissional (PF - Carnê-Leão) e as da clínica (PJ - Simples Nacional). Utilizar contas separadas elimina o risco de confusão patrimonial e autuações fiscais.
           </p>
         </div>
       </div>
@@ -321,7 +321,7 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
             {formatCurrency(totalPjBalance)}
           </div>
           <span className="text-[11px] text-slate-400 mt-1 block">
-            Clínica Odontológica • Simples Nacional
+            Clínica • Simples Nacional
           </span>
         </div>
 

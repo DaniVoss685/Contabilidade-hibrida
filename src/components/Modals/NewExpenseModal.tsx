@@ -534,7 +534,7 @@ export const NewExpenseModal: React.FC<NewExpenseModalProps> = ({
       value: b.id,
       label: `${b.isPreferred ? '⭐ ' : ''}${b.name}${b.isPreferred ? ' (Principal)' : ''}`,
       description: `${b.isPreferred ? 'Conta Padrão • ' : ''}${
-        isPj ? 'Conta Jurídica (PJ) • Clínica' : 'Conta Física (CPF) • Dentista / Livro Caixa'
+        isPj ? 'Conta Jurídica (PJ) • Clínica' : 'Conta Física (CPF) • Profissional / Livro Caixa'
       }`,
     };
   });
@@ -1087,7 +1087,7 @@ export const NewExpenseModal: React.FC<NewExpenseModalProps> = ({
                 <div className="flex items-start gap-2 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 leading-snug">
                   <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Aviso Tributário:</strong> Dedução condicionada à relação direta com o exercício odontológico e documentação idônea.
+                    <strong>Aviso Tributário:</strong> Dedução condicionada à relação direta com o exercício da atividade profissional e documentação idônea.
                   </span>
                 </div>
               )}

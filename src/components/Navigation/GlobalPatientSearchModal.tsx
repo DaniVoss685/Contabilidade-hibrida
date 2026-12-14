@@ -248,7 +248,7 @@ export const GlobalPatientSearchModal: React.FC<GlobalPatientSearchModalProps> =
               <kbd className="font-mono bg-white border border-slate-200 px-1.5 py-0.5 rounded text-[10px] text-slate-600">Enter</kbd> abrir
             </span>
           </div>
-          <span>Dental Finance • Busca Rápida</span>
+          <span>Clinic Finance • Busca Rápida</span>
         </div>
       </div>
     </div>

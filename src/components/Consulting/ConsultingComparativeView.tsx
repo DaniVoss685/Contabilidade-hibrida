@@ -111,7 +111,7 @@ export const ConsultingComparativeView: React.FC<
             <tbody className="divide-y divide-slate-100">
               {/* Responsável */}
               <tr>
-                <td className="p-3.5 pl-5 font-semibold text-slate-500">Cirurgião Responsável</td>
+                <td className="p-3.5 pl-5 font-semibold text-slate-500">Profissional Responsável</td>
                 {comparedClinics.map((c) => (
                   <td key={c.tenant_id} className="p-3.5 text-slate-800">{c.owner_name}</td>
                 ))}

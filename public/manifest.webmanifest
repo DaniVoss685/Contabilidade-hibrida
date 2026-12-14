@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Dental Finance",
-  "short_name": "Dental Finance",
-  "description": "Gestão financeira e clínica para consultórios odontológicos.",
+  "name": "Clinic Finance",
+  "short_name": "Clinic Finance",
+  "description": "Gestão financeira e clínica para clínicas e consultórios de saúde.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

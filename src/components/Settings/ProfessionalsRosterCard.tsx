@@ -4,6 +4,8 @@ import { db } from '../../lib/db';
 import { hasPermission } from '../../lib/permissions';
 import { ClinicalProfessional } from '../../types';
 import { useToast } from '../UI';
+import { getProfessionalTerms } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { DentalTeamService, TeamMember } from '../../services/dentalTeamService';
 
 /**
@@ -15,6 +17,7 @@ import { DentalTeamService, TeamMember } from '../../services/dentalTeamService'
  */
 export const ProfessionalsRosterCard: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
   const toast = useToast();
+  const terms = getProfessionalTerms(useBusinessProfile());
   const user = db.getUser();
   const canManage = hasPermission(user?.role, 'professionals:manage', user?.permissions, user?.isPrimary);
 
@@ -125,7 +128,7 @@ export const ProfessionalsRosterCard: React.FC<{ onSaved?: () => void }> = ({ on
       </div>
 
       <p className="text-xs text-slate-500 leading-relaxed">
-        Duas dentistas podem usar o mesmo login da clínica — cadastre cada uma aqui para que Agenda,
+        Vários {terms.practitionerPlural} podem usar o mesmo login da clínica — cadastre cada um aqui para que Agenda,
         Procedimentos, Prontuário e mensagens automáticas saibam sempre quem realmente atendeu, mesmo
         quando o login não diferencia. Desativar preserva o histórico; só some das opções para novos
         agendamentos/registros.
@@ -150,7 +153,7 @@ export const ProfessionalsRosterCard: React.FC<{ onSaved?: () => void }> = ({ on
                     {p.name}
                   </p>
                   <p className="text-[11px] text-slate-400 truncate">
-                    {[p.cro ? `CRO-${p.croUf || 'SP'} ${p.cro}` : null, p.especialidade].filter(Boolean).join(' • ') || 'Sem CRO/especialidade informados'}
+                    {[p.cro ? `${terms.council}-${p.croUf || 'SP'} ${p.cro}` : null, p.especialidade].filter(Boolean).join(' • ') || `Sem ${terms.council}/especialidade informados`}
                   </p>
                   <p className="text-[11px] truncate mt-0.5">
                     {p.userId ? (
@@ -207,13 +210,13 @@ export const ProfessionalsRosterCard: React.FC<{ onSaved?: () => void }> = ({ on
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Dra. Bruna Costa"
+                  placeholder="Nome do profissional"
                   className="w-full text-sm rounded-xl border border-slate-200 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">CRO</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">{terms.council}</label>
                   <input
                     type="text"
                     value={cro}
@@ -222,7 +225,7 @@ export const ProfessionalsRosterCard: React.FC<{ onSaved?: () => void }> = ({ on
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">UF do CRO</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">UF do {terms.council}</label>
                   <input
                     type="text"
                     value={croUf}

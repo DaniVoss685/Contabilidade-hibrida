@@ -1,4 +1,4 @@
-/* Service Worker do Dental Finance.
+/* Service Worker do Clinic Finance.
  *
  * Responsabilidades: (1) Web Push -> notificação do sistema; (2) clique na notificação;
  * (3) shell offline mínimo; (4) ciclo de atualização previsível.

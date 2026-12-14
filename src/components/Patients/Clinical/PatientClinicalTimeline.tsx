@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { printClinicalDossier } from '../../../lib/clinicalPdfService';
 import { db } from '../../../lib/db';
+import { getCouncilLabel, getProfessionalTerms } from '../../../lib/businessProfile';
 import { CustomSelect, SelectOption } from '../../UI/CustomSelect';
 import { useResolvedFileUrl, isImageFile, resolvePrivateFileUrl } from '../../../lib/storageService';
 import { findPossibleClinicalDuplicates } from '../../../lib/clinicalRecordDuplicates';
@@ -691,8 +692,8 @@ export const PatientClinicalTimeline: React.FC<PatientClinicalTimelineProps> = (
                       <User className="w-3.5 h-3.5 text-slate-400" />
                       <span>
                         Profissional:{' '}
-                        <strong className="text-slate-700">{record.professionalName || 'Cirurgião-Dentista'}</strong>
-                        {record.professionalCro ? ` • CRO-${record.professionalCro}` : ''}
+                        <strong className="text-slate-700">{record.professionalName || 'Profissional'}</strong>
+                        {record.professionalCro ? ` • ${getCouncilLabel(db.getBusinessProfile())}-${record.professionalCro}` : ''}
                       </span>
                     </div>
 

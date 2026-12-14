@@ -1,7 +1,7 @@
 /**
  * DENTAL FINANCE -> CONTÁBILEX INTEGRATION CONTRACT (FASE 1)
  *
- * Repositório Oficial: Dental Finance (Contabilidade-hibrida dentista)
+ * Repositório Oficial: Clinic Finance (Contabilidade-hibrida dentista)
  * Fonte da Verdade: Contábilex / Escritório Contaju
  */
 

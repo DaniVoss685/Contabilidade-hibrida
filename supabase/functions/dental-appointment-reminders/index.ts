@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
         .eq("id", tenantId)
         .maybeSingle();
 
-      const clinicName = tenantData?.name || "Clínica Odontológica";
+      const clinicName = tenantData?.name || "Clínica";
 
       // 3. Buscar consultas elegíveis para a clínica
       // Regra 18: Buscar consultas ativas (PENDENTE, CONFIRMADA, AGENDADA, AGUARDANDO)

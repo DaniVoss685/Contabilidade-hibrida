@@ -287,7 +287,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
               <div className="min-w-0">
                 <div className="font-extrabold text-sm tracking-tight text-slate-900 flex items-center gap-1.5">
-                  <span>Dental</span>
+                  <span>Clinic</span>
                   <span className="text-emerald-700">Finance</span>
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                   <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/60 ml-0.5">

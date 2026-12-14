@@ -609,9 +609,17 @@ export function isCustomizedPermissions(
 /**
  * Retorna o rótulo amigável em português do papel.
  */
+/** Nome da função clínica principal (padrão odontológico; a clínica troca conforme a área: Médico(a), Psicólogo(a)...). */
+let practitionerRoleLabel = ROLE_LABELS.DENTIST;
+export function setPractitionerRoleLabel(label?: string): void {
+  practitionerRoleLabel = label || ROLE_LABELS.DENTIST;
+}
+
 export function getRoleLabel(role?: string): string {
   if (!role) return 'Membro da Equipe';
-  return ROLE_LABELS[role.toUpperCase()] || role;
+  const key = role.toUpperCase();
+  if (key === 'DENTIST') return practitionerRoleLabel;
+  return ROLE_LABELS[key] || role;
 }
 
 export interface PricingAccess {

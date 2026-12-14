@@ -1073,7 +1073,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         <Repeat className="w-8 h-8 text-indigo-300" />
                         <span className="font-semibold text-slate-700">Nenhuma despesa recorrente encontrada neste período.</span>
                         <p className="text-xs text-slate-400 max-w-md">
-                          Cadastre despesas fixas contínuas (como aluguel, software de gestão odontológica, internet ou assessoria) clicando em &quot;+ NOVA DESPESA RECORRENTE&quot;.
+                          Cadastre despesas fixas contínuas (como aluguel, software de gestão, internet ou assessoria) clicando em &quot;+ NOVA DESPESA RECORRENTE&quot;.
                         </p>
                       </div>
                     ) : (

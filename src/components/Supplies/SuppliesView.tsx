@@ -257,7 +257,7 @@ export const SuppliesView: React.FC<SuppliesViewProps> = ({
           <button
             onClick={handleResetToDemo}
             className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shadow-xs"
-            title="Restaurar lista padrão de insumos odontológicos"
+            title="Restaurar lista padrão de insumos"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Restaurar Padrão

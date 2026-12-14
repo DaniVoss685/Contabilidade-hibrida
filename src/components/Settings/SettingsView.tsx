@@ -40,7 +40,7 @@ import { formatCnpj, normalizeCnpj } from '../../types/contabilexIntegration';
 import { db } from '../../lib/db';
 import { useToast, CurrencyInput, ConfirmDialog, Switch } from '../UI';
 import { BusinessProfileCard } from './BusinessProfileCard';
-import { getCouncilLabel } from '../../lib/businessProfile';
+import { getProfessionalTerms } from '../../lib/businessProfile';
 import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { CardFeesCard } from './CardFeesCard';
 import { PricingSettingsCard } from './PricingSettingsCard';
@@ -89,7 +89,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [cro, setCro] = useState(professional.cro || '');
   const [croUf, setCroUf] = useState(professional.croUf || 'SP');
   const [especialidade, setEspecialidade] = useState(
-    professional.especialidade || 'Cirurgião-Dentista / Clínica Geral'
+    professional.especialidade || getProfessionalTerms(db.getBusinessProfile()).defaultSpecialtyText
   );
 
   // Sincroniza dados profissionais caso o perfil mude externamente
@@ -100,7 +100,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setCnpj(raw.length === 14 ? formatCnpj(raw) : (professional.cnpj || ''));
     setCro(professional.cro || '');
     setCroUf(professional.croUf || 'SP');
-    setEspecialidade(professional.especialidade || 'Cirurgião-Dentista / Clínica Geral');
+    setEspecialidade(professional.especialidade || getProfessionalTerms(db.getBusinessProfile()).defaultSpecialtyText);
     setDependentes(professional.numDependentes || 0);
     setInss(professional.inssProprioMensal || 0);
   }, [professional, organization.name]);
@@ -112,7 +112,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // 3. Preferências & Privacidade com Switches
   const [preferences, setPreferences] = useState<SystemPreferences>(() => db.getPreferences());
   // Sigla do conselho da área (CRO, CRM, CRP, CRN, CREFITO) para os rótulos do cadastro profissional.
-  const councilLabel = getCouncilLabel(useBusinessProfile());
+  const terms = getProfessionalTerms(useBusinessProfile());
+  const councilLabel = terms.council;
 
   // Mensagem de feedback temporária
   const [scenarioMessage, setScenarioMessage] = useState<string | null>(null);
@@ -232,7 +233,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setCnpj(p.cnpj ? formatCnpj(p.cnpj) : '');
         setCro(p.cro);
         setCroUf(p.croUf);
-        setEspecialidade(p.especialidade || 'Cirurgião-Dentista / Clínica Geral');
+        setEspecialidade(p.especialidade || getProfessionalTerms(db.getBusinessProfile()).defaultSpecialtyText);
         setInss(p.inssProprioMensal);
         setDependentes(p.numDependentes);
         setPreferences(db.getPreferences());
@@ -257,7 +258,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             Configurações & Identidade Profissional
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Dados cadastrais essenciais do cirurgião-dentista, perfil da clínica e preferências do sistema
+            Dados cadastrais essenciais do(a) {terms.practitioner}, perfil da clínica e preferências do sistema
           </p>
         </div>
 
@@ -334,7 +335,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {/* Campo 1: Nome do Cirurgião-Dentista */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1.5">
-                  Nome do Cirurgião-Dentista *
+                  Nome do(a) {terms.practitioner} *
                 </label>
                 <input
                   type="text"
@@ -384,7 +385,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
               </div>
 
-              {/* Campos 3 e 4: CRO e UF do CRO */}
+              {/* Campos 3 e 4: registro no conselho (CRO, CRM, CRP...) e UF */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block font-semibold text-slate-700 mb-1.5">Número do {councilLabel} *</label>
@@ -444,7 +445,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-200/60">
                 <span className="font-semibold text-slate-600">Regime Tributário:</span>
                 <span className="font-bold text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-xs">
-                  Simples Nacional (Atividades Odontológicas)
+                  Simples Nacional ({terms.council === 'CRO' ? 'Atividades Odontológicas' : 'Serviços de Saúde'})
                 </span>
               </div>
 
@@ -469,7 +470,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex items-start gap-2 pt-1 text-[11px] text-slate-500 leading-relaxed">
                 <Info className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
                 <span>
-                  O Dental Finance apura o Fator R dinamicamente a cada mês com base na folha de salários e na receita bruta acumulada. Não é necessário selecionar anexos manualmente.
+                  O Clinic Finance apura o Fator R dinamicamente a cada mês com base na folha de salários e na receita bruta acumulada. Não é necessário selecionar anexos manualmente.
                 </span>
               </div>
             </div>
@@ -734,7 +735,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              O Dental Finance adota parâmetros legais auditados e versionados, sem projeções inflacionárias fictícias, garantindo estrita conformidade legal.
+              O Clinic Finance adota parâmetros legais auditados e versionados, sem projeções inflacionárias fictícias, garantindo estrita conformidade legal.
             </p>
           </div>
 

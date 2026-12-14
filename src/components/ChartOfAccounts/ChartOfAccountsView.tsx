@@ -108,6 +108,14 @@ export const ChartOfAccountsView: React.FC<ChartOfAccountsViewProps> = ({
     setIsAddingNew(true);
   };
 
+  // Depois de salvar, confere se a alteração chegou ao servidor (é o que faz a conta aparecer para os outros usuários).
+  const warnIfNotSynced = async () => {
+    const r = await db.waitChartSync();
+    if (!r.success) {
+      toast.warning('Salvo neste aparelho, mas ainda não chegou aos outros usuários da clínica. Tente salvar de novo em instantes.');
+    }
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim() || !formCode.trim()) return;
@@ -125,6 +133,7 @@ export const ChartOfAccountsView: React.FC<ChartOfAccountsViewProps> = ({
         active: true,
       });
       toast.success('Categoria contábil cadastrada com sucesso.');
+      void warnIfNotSynced();
     } else if (editingCategory) {
       db.updateCategory(editingCategory.id, {
         code: formCode.trim(),
@@ -137,6 +146,7 @@ export const ChartOfAccountsView: React.FC<ChartOfAccountsViewProps> = ({
         noticeText: formNoticeText.trim() || undefined,
       });
       toast.success('Categoria contábil atualizada com sucesso.');
+      void warnIfNotSynced();
     }
 
     setEditingCategory(null);
@@ -147,11 +157,13 @@ export const ChartOfAccountsView: React.FC<ChartOfAccountsViewProps> = ({
     db.resetChartOfAccounts();
     setShowResetConfirm(false);
     toast.success('Plano de contas restaurado com sucesso.');
+    void warnIfNotSynced();
   };
 
   const handleToggleActive = (cat: ExpenseCategory) => {
     db.updateCategory(cat.id, { active: !cat.active });
     toast.info(!cat.active ? 'Categoria contábil ativada.' : 'Categoria contábil desativada.');
+    void warnIfNotSynced();
   };
 
   return (

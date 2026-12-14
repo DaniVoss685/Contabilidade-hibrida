@@ -30,6 +30,7 @@ import { estimateSimplesFromBase, formatCompetencyShortName } from '../../lib/fi
 import { useFiscalBase } from '../../hooks/useFiscalBase';
 import { formatCurrency, formatCpf, formatDateBr, formatPercent } from '../../lib/masks';
 import { db } from '../../lib/db';
+import { getCouncilLabel, getProfessionalTerms } from '../../lib/businessProfile';
 import { exportToCsv } from '../../lib/exportUtils';
 import { PeriodPicker, useToast } from '../UI';
 import { DeclaracaoFaturamentoView } from './DeclaracaoFaturamentoView';
@@ -177,7 +178,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     },
     {
       id: 'DRE_GERENCIAL',
-      title: '4. DRE Gerencial Odontológico Consolidado',
+      title: '4. DRE Gerencial Consolidado',
       subtitle: 'Receitas brutas, custos clínicos, despesas, impostos e margem líquida',
     },
     {
@@ -240,8 +241,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     } else if (selectedReport === 'RELATORIO_CONTADOR') {
       const rows = [
         ['RELATÓRIO MENSAL INTEGRADO PARA A CONTABILIDADE'],
-        [`Competência: ${competenceStr}`],
-        [`Profissional: ${professional.name} - CRO-${professional.croUf} ${professional.cro}`],
+        [`Período: ${cpfTax.isAnnualSummary ? `Ano-calendário ${effectiveYear}` : `Competência ${competenceStr}`}`],
+        [`Profissional: ${professional.name} - ${getCouncilLabel(db.getBusinessProfile())}-${professional.croUf} ${professional.cro}`],
         [`CPF: ${formatCpf(professional.cpf, false)} | CNPJ: ${professional.cnpj || 'N/A'}`],
         [''],
         ['1. OPERAÇÃO PESSOA FÍSICA (CARNÊ-LEÃO)'],
@@ -286,7 +287,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             Central de Relatórios Contábeis & Fiscais
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Relatórios especializados para dentistas e integração direta com sua contabilidade
+            Relatórios especializados para clínicas e consultórios e integração direta com sua contabilidade
           </p>
         </div>
 
@@ -472,7 +473,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     Demonstração do Resultado do Exercício (DRE Gerencial)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Visão econômica consolidada da clínica odontológica
+                    Visão econômica consolidada da clínica
                   </p>
                 </div>
               </div>

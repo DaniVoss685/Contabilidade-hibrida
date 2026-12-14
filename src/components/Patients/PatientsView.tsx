@@ -398,7 +398,7 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
             Gestão Integrada de Pacientes & Prontuário
           </h2>
           <p className="hidden sm:block text-xs text-slate-500 mt-0.5">
-            Prontuário clínico odontológico, anamnese, linha do tempo, antes/depois e controle financeiro
+            Prontuário clínico, anamnese, linha do tempo, antes/depois e controle financeiro
           </p>
         </div>
 

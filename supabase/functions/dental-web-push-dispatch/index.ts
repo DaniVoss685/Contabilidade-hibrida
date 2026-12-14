@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
 /**
- * Web Push do Dental Finance (canal adicional de uma notificação JÁ persistida em df_notifications).
+ * Web Push do Clinic Finance (canal adicional de uma notificação JÁ persistida em df_notifications).
  *
  * Ações:
  *  - public_key            (JWT de usuário)  -> chave pública VAPID

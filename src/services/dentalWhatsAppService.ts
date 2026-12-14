@@ -24,6 +24,7 @@ import { normalizeBrazilianNumber, isValidBrazilianPhone, formatPhoneDisplay, is
 import { formatDateBr } from '../lib/masks';
 import { renderAppointmentTemplate } from '../lib/appointmentDateUtils';
 import { db } from '../lib/db';
+import { getProfessionalTerms } from '../lib/businessProfile';
 import { resolveAttendantDisplayName, formatOutboundTextWithPolicy } from '../lib/attendantIdentity';
 import { hasPermission } from '../lib/permissions';
 // Leitura paginada via supabase-js: um select sem range é cortado em 1000 linhas
@@ -3583,8 +3584,11 @@ export const DentalWhatsAppService = {
     const orgName = db.getActiveClinicDisplayName() || db.getOrg()?.name || 'nossa clínica';
     const patientFirstName = appointment.patientName.split(' ')[0] || appointment.patientName;
     const formattedDate = formatDateBr(appointment.date);
-    const professional = appointment.dentistName || appointment.professionalName || 'Cirurgião Dentista';
-    const procedure = appointment.procedureName || 'Consulta Odontológica';
+    // Textos de reserva seguem a área da clínica (dentista continua "Cirurgião Dentista" / "Consulta Odontológica").
+    const areaTerms = getProfessionalTerms(db.getBusinessProfile());
+    const isDentalArea = areaTerms.council === 'CRO';
+    const professional = appointment.dentistName || appointment.professionalName || (isDentalArea ? 'Cirurgião Dentista' : areaTerms.practitioner);
+    const procedure = appointment.procedureName || (isDentalArea ? 'Consulta Odontológica' : areaTerms.encounter);
 
     let text = customMessage?.trim();
     if (!text) {

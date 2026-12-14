@@ -1,5 +1,6 @@
 import { Patient, ClinicalRecord, ClinicalAttachment, Organization, Professional } from '../types';
 import { db } from './db';
+import { getProfessionalTerms } from './businessProfile';
 import { calculateAge, formatDate } from './masks';
 
 export interface PrintClinicalDossierOptions {
@@ -14,9 +15,10 @@ export interface PrintClinicalDossierOptions {
 export function generateClinicalDossierHtml(options: PrintClinicalDossierOptions): string {
   const { patient, records, attachments = [], organization, professional, filterDescription } = options;
 
-  const clinicName = organization?.tradeName || organization?.name || 'Dental Finance — Clínica Odontológica';
-  const profName = professional?.name || 'Cirurgião-Dentista Responsável';
-  const profCro = professional?.cro ? `CRO-${professional.croUf || 'SP'} ${professional.cro}` : '';
+  const clinicName = organization?.tradeName || organization?.name || 'Clinic Finance — Clínica';
+  const terms = getProfessionalTerms(db.getBusinessProfile());
+  const profName = professional?.name || `${terms.practitioner} Responsável`;
+  const profCro = professional?.cro ? `${terms.council}-${professional.croUf || 'SP'} ${professional.cro}` : '';
   const clinicCnpj = professional?.cnpj || '';
   const nowStr = new Date().toLocaleString('pt-BR');
 
@@ -34,7 +36,7 @@ export function generateClinicalDossierHtml(options: PrintClinicalDossierOptions
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Prontuário Clínico Odontológico — ${patient.name}</title>
+  <title>Prontuário Clínico — ${patient.name}</title>
   <style>
     @page {
       size: A4;
@@ -246,7 +248,7 @@ export function generateClinicalDossierHtml(options: PrintClinicalDossierOptions
       ${clinicCnpj ? `<p class="clinic-sub">CNPJ: ${clinicCnpj}</p>` : ''}
     </div>
     <div class="doc-badge">
-      <strong>Prontuário Odontológico</strong>
+      <strong>Prontuário Clínico</strong>
       <span>Emissão: ${nowStr}</span>
     </div>
   </div>
@@ -494,12 +496,12 @@ export function generateClinicalDossierHtml(options: PrintClinicalDossierOptions
 
     <div class="signature-line">
       <strong>${profName}</strong>
-      <span>${profCro || 'Cirurgião-Dentista'}</span>
+      <span>${profCro || terms.practitioner}</span>
     </div>
   </div>
 
   <div class="legal-notice">
-    <strong>Termo de Autenticidade e Fidedignidade:</strong> Este documento constitui reprodução fidedigna do Prontuário Clínico Odontológico mantido eletronicamente pela clínica sob sigilo profissional médico-odontológico (Art. 5º do Código de Ética Odontológica e Lei Geral de Proteção de Dados - LGPD). As evoluções finalizadas possuem integridade cronológica auditada e rastreabilidade digital.
+    <strong>Termo de Autenticidade e Fidedignidade:</strong> Este documento constitui reprodução fidedigna do Prontuário Clínico mantido eletronicamente pela clínica sob sigilo profissional ${terms.council === 'CRO' ? 'médico-odontológico' : ''} (${terms.council === 'CRO' ? 'Art. 5º do ' : ''}${terms.ethicsCode} e Lei Geral de Proteção de Dados - LGPD). As evoluções finalizadas possuem integridade cronológica auditada e rastreabilidade digital.
   </div>
 
   <script>

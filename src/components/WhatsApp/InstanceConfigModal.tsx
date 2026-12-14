@@ -667,7 +667,7 @@ export const InstanceConfigModal: React.FC<InstanceConfigModalProps> = ({
                   Conectar WhatsApp da Clínica
                 </h3>
                 <p className="text-xs text-slate-500 max-w-xs mx-auto mt-1 leading-relaxed">
-                  Conecte o número de atendimento da sua clínica para centralizar mensagens, enviar lembretes e atender seus pacientes diretamente pelo Dental Finance.
+                  Conecte o número de atendimento da sua clínica para centralizar mensagens, enviar lembretes e atender seus pacientes diretamente pelo Clinic Finance.
                 </p>
               </div>
 
@@ -682,7 +682,7 @@ export const InstanceConfigModal: React.FC<InstanceConfigModalProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Sincronização em tempo real entre recepcionistas e dentistas</span>
+                  <span>Sincronização em tempo real entre recepcionistas e profissionais</span>
                 </div>
               </div>
 

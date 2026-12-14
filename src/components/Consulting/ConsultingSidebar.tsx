@@ -232,7 +232,7 @@ export const ConsultingSidebar: React.FC<ConsultingSidebarProps> = ({
               <div className="min-w-0">
                 {/* Nome numa linha só (nowrap); o crachá vai para a linha de baixo — não cabe ao lado sem quebrar as letras */}
                 <div className="font-extrabold text-sm tracking-tight text-slate-900 flex items-center gap-1.5 whitespace-nowrap">
-                  <span>Dental</span>
+                  <span>Clinic</span>
                   <span className="text-emerald-700">Finance</span>
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
                 </div>

@@ -20,7 +20,7 @@ export const AppLoadingSkeleton: React.FC = () => {
         </div>
 
         {/* Brand & Loading message */}
-        <h2 className="text-xl font-bold text-slate-900 tracking-tight">Dental Finance</h2>
+        <h2 className="text-xl font-bold text-slate-900 tracking-tight">Clinic Finance</h2>
         <p className="text-sm font-semibold text-emerald-700 mt-1 flex items-center justify-center gap-2">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
           Sincronizando dados da sua clínica...

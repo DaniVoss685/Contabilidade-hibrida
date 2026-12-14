@@ -43,6 +43,7 @@ import {
 } from '../../lib/permissions';
 import { NavTab } from '../../types';
 import { validateWhatsappDisplayName } from '../../lib/attendantIdentity';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { useToast, ConfirmDialog, CustomSelect, SelectOption } from '../UI';
 
 const ROLE_OPTIONS: SelectOption[] = [
@@ -118,6 +119,9 @@ export const TeamManagementTab: React.FC<TeamManagementTabProps> = ({
   canManageTeam,
 }) => {
   const toast = useToast();
+  // O nome da função clínica acompanha a área da clínica (Dentista, Médico(a), Psicólogo(a)...).
+  useBusinessProfile();
+  const roleOptions = ROLE_OPTIONS.map((o) => (o.value === 'DENTIST' ? { ...o, label: getRoleLabel('DENTIST') } : o));
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -654,7 +658,7 @@ export const TeamManagementTab: React.FC<TeamManagementTabProps> = ({
               <div>
                 <CustomSelect
                   label="Função / Perfil de Acesso *"
-                  options={ROLE_OPTIONS}
+                  options={roleOptions}
                   value={inviteRole}
                   onChange={setInviteRole}
                   searchable={false}
@@ -716,7 +720,7 @@ export const TeamManagementTab: React.FC<TeamManagementTabProps> = ({
                 <div>
                   <CustomSelect
                     label="Função Base"
-                    options={ROLE_OPTIONS}
+                    options={roleOptions}
                     value={editRole}
                     onChange={handleChangeEditRole}
                     disabled={
@@ -869,7 +873,7 @@ export const TeamManagementTab: React.FC<TeamManagementTabProps> = ({
                       })}
                     </div>
 
-                    {/* Acesso financeiro à precificação: recepção/operacional NÃO recebe; gestor/dentista sim */}
+                    {/* Acesso financeiro à precificação: recepção/operacional NÃO recebe; gestor/profissional clínico sim */}
                     {(editTabs.includes('procedures') || editTabs.includes('settings')) && (
                       <div className="mt-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
                         {(() => {
@@ -901,7 +905,7 @@ export const TeamManagementTab: React.FC<TeamManagementTabProps> = ({
                     )}
 
                     {/* Gerenciar Profissionais Clínicos: relevante para qualquer clínica com mais de
-                        um profissional (dentista, esteticista etc.) — não fica restrito a ADMIN/OWNER. */}
+                        um profissional (dentista, médico, esteticista etc.) — não fica restrito a ADMIN/OWNER. */}
                     {(editTabs.includes('procedures') || editTabs.includes('agenda') || editTabs.includes('settings')) && (
                       <div className="mt-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
                         {(() => {

@@ -264,7 +264,7 @@ export const ProceduresView: React.FC<ProceduresViewProps> = ({
           'Nome do Procedimento',
           'Categoria',
           'Tempo de Cadeira (min)',
-          'Custo Hora Dentista',
+          'Custo Hora Profissional',
           'Custo Insumos',
           'Custo Laboratório',
           'Custo Direto Total',
