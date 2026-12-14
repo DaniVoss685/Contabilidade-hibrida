@@ -63,6 +63,7 @@ import { FinalizeModal } from './FinalizeModal';
 import { MediaViewerModal } from './MediaViewerModal';
 import { AudioPlayer } from './AudioPlayer';
 import { WhatsAppAvatar } from './WhatsAppSidebar';
+import { markAvatarSynced } from '../../lib/whatsappAvatars';
 
 // Fundo bege com desenhos bem claros, como o papel de parede padrão do WhatsApp.
 const WA_WALLPAPER_SVG = encodeURIComponent(
@@ -293,6 +294,7 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
       const newPic = await DentalWhatsAppService.syncProfilePic(contact.id, tenantId, contact.whatsapp_number);
       if (newPic) {
         setContactPhoto(newPic);
+        markAvatarSynced(tenantId, contact.id);
         onConversationUpdated?.();
       }
     } catch (e) {
@@ -1459,6 +1461,8 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
         >
           <WhatsAppAvatar
             photoUrl={contactPhoto}
+            storagePath={contact?.profile_pic_storage_path}
+            contactId={contact?.id}
             name={getContactDisplayName(contact)}
             isGroup={isWhatsAppGroup(contact?.whatsapp_number)}
             size={40}

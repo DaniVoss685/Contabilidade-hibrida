@@ -16,6 +16,7 @@ import {
 import { WhatsAppConversation, WhatsAppChatStatus } from '../../types/whatsapp';
 import { DentalWhatsAppService } from '../../services/dentalWhatsAppService';
 import { formatPhoneDisplay, getContactDisplayName, getContactInitial } from '../../lib/phoneUtils';
+import { WhatsAppAvatar } from './WhatsAppSidebar';
 import { getRoleLabel } from '../../lib/permissions';
 
 interface WhatsAppKanbanProps {
@@ -422,17 +423,13 @@ export const WhatsAppKanban: React.FC<WhatsAppKanbanProps> = ({
                         {/* Card Header: Avatar, Name, Time */}
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 truncate">
-                            <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden border border-slate-200">
-                              {ctc?.profile_pic_url ? (
-                                <img
-                                  src={ctc.profile_pic_url}
-                                  alt={getContactDisplayName(ctc)}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <span>{getContactInitial(ctc)}</span>
-                              )}
-                            </div>
+                            <WhatsAppAvatar
+                              photoUrl={ctc?.profile_pic_url}
+                              storagePath={ctc?.profile_pic_storage_path}
+                              contactId={ctc?.id}
+                              name={getContactDisplayName(ctc)}
+                              size={32}
+                            />
                             <div className="truncate">
                               <h4 className="text-xs font-bold text-slate-800 truncate">
                                 {getContactDisplayName(ctc)}

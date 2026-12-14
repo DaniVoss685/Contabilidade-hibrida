@@ -20,6 +20,7 @@ import { formatPhoneDisplay, getContactDisplayName, isWhatsAppGroup } from '../.
 import { resolveAttendantDisplayName } from '../../lib/attendantIdentity';
 import { getRoleLabel, hasPermission } from '../../lib/permissions';
 import { filterContacts, getContactTags, getContactDisplayNameForList, getContactSearchMatch } from '../../lib/contactsFilter';
+import { useContactAvatarUrl, scheduleAvatarSync } from '../../lib/whatsappAvatars';
 
 function formatMessageTime(dateStr?: string | null): string {
   if (!dateStr) return '';
@@ -52,13 +53,18 @@ const SECTION_TITLES: Record<WhatsAppSection, string> = {
 };
 
 /** Foto padrão cinza do WhatsApp (silhueta), usada quando o contato não tem foto. */
-export const WhatsAppAvatar: React.FC<{ photoUrl?: string | null; name: string; isGroup?: boolean; size?: number }> = ({
-  photoUrl,
-  name,
-  isGroup,
-  size = 49,
-}) => {
-  // Foto do WhatsApp expira: se o link quebrar, mostra a silhueta (nunca o texto do "alt").
+export const WhatsAppAvatar: React.FC<{
+  photoUrl?: string | null;
+  /** Caminho da foto guardada no storage da clínica (gera link novo; o link gravado vence em 7 dias). */
+  storagePath?: string | null;
+  /** Contato dono da foto: atualiza sozinho quando a foto é buscada nesta sessão. */
+  contactId?: string | null;
+  name: string;
+  isGroup?: boolean;
+  size?: number;
+}> = ({ photoUrl: rawPhotoUrl, storagePath, contactId, name, isGroup, size = 49 }) => {
+  const photoUrl = useContactAvatarUrl(contactId, storagePath, rawPhotoUrl);
+  // Se o link quebrar mesmo assim, mostra a silhueta (nunca o texto do "alt").
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showPhoto = Boolean(photoUrl) && failedUrl !== photoUrl;
   return (
@@ -229,6 +235,21 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
   });
 
   const filteredContacts = filterContacts(contacts, search, contactRelations);
+
+  // Busca automática (aos poucos) da foto de quem aparece na lista e ainda não tem foto guardada.
+  const tenantForAvatars = (conversations[0] || history[0])?.tenant_id || contacts[0]?.tenant_id || '';
+  const avatarCandidates =
+    activeTab === 'contatos'
+      ? filteredContacts.slice(0, 60)
+      : listToDisplay
+          .slice(0, 60)
+          .map((c) => c.contact)
+          .filter((c): c is WhatsAppContact => Boolean(c) && !isWhatsAppGroup(c?.whatsapp_number));
+  const avatarCandidatesKey = avatarCandidates.map((c) => c.id).join(',');
+  React.useEffect(() => {
+    if (tenantForAvatars && avatarCandidates.length > 0) scheduleAvatarSync(tenantForAvatars, avatarCandidates);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantForAvatars, avatarCandidatesKey]);
 
   // Status discreto na linha (nunca "Transferido"; nunca redundante com a seção aberta)
   const getStatusLabel = (status: string): { label: string; dot: string } | null => {
@@ -535,6 +556,8 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
                 >
                   <WhatsAppAvatar
                     photoUrl={ctc.profile_pic_url}
+                    storagePath={ctc.profile_pic_storage_path}
+                    contactId={ctc.id}
                     name={displayName}
                     isGroup={isWhatsAppGroup(ctc.whatsapp_number)}
                   />
@@ -563,7 +586,7 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
                       <p className="text-[12px] text-[#667781] truncate">
                         Responsável por:{' '}
                         {relation.patientNames.map((name, idx) => (
-                          <React.Fragment key={name}>
+                          <React.Fragment key={`${name}-${idx}`}>
                             {idx > 0 && ', '}
                             <span
                               className={
@@ -644,7 +667,13 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
                   isSelected ? 'bg-[#f0f2f5]' : 'hover:bg-[#f5f6f6] active:bg-[#f0f2f5]'
                 }`}
               >
-                <WhatsAppAvatar photoUrl={ctc?.profile_pic_url} name={getContactDisplayName(ctc)} isGroup={isGroup} />
+                <WhatsAppAvatar
+                  photoUrl={ctc?.profile_pic_url}
+                  storagePath={ctc?.profile_pic_storage_path}
+                  contactId={ctc?.id}
+                  name={getContactDisplayName(ctc)}
+                  isGroup={isGroup}
+                />
 
                 <div className="flex-1 min-w-0 py-3 pr-3 lg:pr-4 border-b border-[#e9edef]">
                   <div className="flex items-baseline justify-between gap-2">

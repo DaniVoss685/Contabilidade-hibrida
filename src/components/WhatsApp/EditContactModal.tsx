@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { X, UserCheck, RefreshCw, User, Phone, CheckCircle2, AlertCircle, Search } from 'lucide-react';
 import { DentalWhatsAppService } from '../../services/dentalWhatsAppService';
+import { markAvatarSynced } from '../../lib/whatsappAvatars';
 import { WhatsAppContact } from '../../types/whatsapp';
 import { supabase, SupabaseService } from '../../lib/supabaseClient';
+import { WhatsAppAvatar } from './WhatsAppSidebar';
 import { formatPhoneDisplay, getContactDisplayName, getContactInitial } from '../../lib/phoneUtils';
 
 interface EditContactModalProps {
@@ -89,6 +91,7 @@ export const EditContactModal: React.FC<EditContactModalProps> = ({
         contact.whatsapp_number
       );
       if (newPicUrl) {
+        markAvatarSynced(tenantId, contact.id);
         onUpdated({ ...contact, profile_pic_url: newPicUrl });
       }
     } catch (e) {
@@ -165,13 +168,13 @@ export const EditContactModal: React.FC<EditContactModalProps> = ({
 
           {/* Foto de perfil e botão de sincronizar */}
           <div className="flex items-center gap-4 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg overflow-hidden border border-slate-200 shrink-0">
-              {contact.profile_pic_url ? (
-                <img src={contact.profile_pic_url} alt={getContactDisplayName(contact)} className="w-full h-full object-cover" />
-              ) : (
-                <span>{getContactInitial(contact)}</span>
-              )}
-            </div>
+            <WhatsAppAvatar
+              photoUrl={contact.profile_pic_url}
+              storagePath={contact.profile_pic_storage_path}
+              contactId={contact.id}
+              name={getContactDisplayName(contact)}
+              size={48}
+            />
             <div className="flex-1">
               <p className="text-xs font-semibold text-slate-700">Foto do WhatsApp</p>
               <p className="text-[11px] text-slate-400">

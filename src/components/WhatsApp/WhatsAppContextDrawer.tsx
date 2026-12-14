@@ -29,6 +29,7 @@ import { formatDateBr } from '../../lib/masks';
 import { DentalWhatsAppService } from '../../services/dentalWhatsAppService';
 import { supabase } from '../../lib/supabaseClient';
 import { db } from '../../lib/db';
+import { WhatsAppAvatar } from './WhatsAppSidebar';
 import { useToast } from '../UI';
 
 interface WhatsAppContextDrawerProps {
@@ -438,16 +439,14 @@ export const WhatsAppContextDrawer: React.FC<WhatsAppContextDrawerProps> = ({
           <div className="space-y-6">
             {/* Perfil */}
             <div className="flex flex-col items-center text-center">
-              <div className="w-20 h-20 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-2xl border-2 border-emerald-200 overflow-hidden shadow-xs mb-3">
-                {contact?.profile_pic_url ? (
-                  <img
-                    src={contact.profile_pic_url}
-                    alt={getContactDisplayName(contact)}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span>{getContactInitial(contact)}</span>
-                )}
+              <div className="mb-3">
+                <WhatsAppAvatar
+                  photoUrl={contact?.profile_pic_url}
+                  storagePath={contact?.profile_pic_storage_path}
+                  contactId={contact?.id}
+                  name={getContactDisplayName(contact)}
+                  size={96}
+                />
               </div>
               <h4 className="text-base font-bold text-slate-900">{getContactDisplayName(contact)}</h4>
               <p className="text-xs text-slate-500 font-mono mt-0.5">
