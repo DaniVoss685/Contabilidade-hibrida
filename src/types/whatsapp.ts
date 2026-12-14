@@ -141,7 +141,11 @@ export type WhatsAppMessageOrigin =
   | 'appointment_reminder'
   | 'appointment_reschedule'
   | 'appointment_cancellation'
-  | 'system';
+  | 'system'
+  // gravadas pelo webhook (dental-whatsapp-webhook): resposta do paciente e lembretes da cadência 24h/2h
+  | 'patient'
+  | 'appointment_reminder_24h'
+  | 'appointment_reminder_2h';
 
 export interface WhatsAppMessage {
   id: string;

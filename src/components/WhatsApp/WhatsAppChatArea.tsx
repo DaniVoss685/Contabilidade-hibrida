@@ -37,6 +37,8 @@ import {
   Plus,
   Users,
   ExternalLink,
+  ArrowLeft,
+  MoreVertical,
 } from 'lucide-react';
 import {
   WhatsAppConversation,
@@ -60,6 +62,28 @@ import { TransferModal } from './TransferModal';
 import { FinalizeModal } from './FinalizeModal';
 import { MediaViewerModal } from './MediaViewerModal';
 import { AudioPlayer } from './AudioPlayer';
+import { WhatsAppAvatar } from './WhatsAppSidebar';
+
+// Fundo bege com desenhos bem claros, como o papel de parede padrão do WhatsApp.
+const WA_WALLPAPER_SVG = encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><g fill="none" stroke="#8b7a5e" stroke-opacity="0.055" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="22" cy="24" r="9"/><path d="M60 14c6 0 10 4 10 10s-4 12-10 16c-6-4-10-10-10-16s4-10 10-10z"/><rect x="102" y="12" width="22" height="16" rx="4"/><path d="M108 28l-4 6 8-6"/><path d="M140 40l8 8m0-8l-8 8"/><path d="M16 70h20m-10-10v20"/><circle cx="72" cy="78" r="3"/><path d="M96 66c8 0 14 6 14 14"/><path d="M130 78l10-10 10 10-10 10z"/><path d="M24 118c4-8 14-8 18 0s14 8 18 0"/><rect x="82" y="108" width="14" height="20" rx="3"/><path d="M120 116a8 8 0 1 0 16 0a8 8 0 1 0-16 0m4 0h8"/><path d="M42 150l6-8 6 8"/><circle cx="148" cy="146" r="5"/></g></svg>`
+);
+const WA_WALLPAPER_STYLE: React.CSSProperties = {
+  backgroundColor: '#efeae2',
+  backgroundImage: `url("data:image/svg+xml,${WA_WALLPAPER_SVG}")`,
+  backgroundSize: '320px 320px',
+};
+
+// Origens que ganham etiqueta dentro da bolha (mensagens automáticas). "patient"/"attendant" não têm etiqueta.
+const TRANSACTIONAL_ORIGINS = new Set([
+  'appointment_confirmation',
+  'appointment_reminder',
+  'appointment_reminder_24h',
+  'appointment_reminder_2h',
+  'appointment_reschedule',
+  'appointment_cancellation',
+  'system',
+]);
 
 function getLocalDateKey(dateStr?: string | null): string {
   if (!dateStr) return '';
@@ -346,6 +370,19 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
     conversation.status !== 'finalizado' &&
     conversation.status !== 'arquivado'
   );
+
+  // Subtítulo do topo (como "online" no WhatsApp): situação do atendimento em palavras simples
+  const headerStatusLabel = !isAttendanceActive
+    ? 'Sem atendimento ativo'
+    : conversation.status === 'aguardando_cliente'
+    ? 'Aguardando paciente'
+    : conversation.status === 'aguardando_interno'
+    ? 'Aguardando interno'
+    : !conversation.assigned_to
+    ? 'Na fila'
+    : 'Em atendimento';
+  const showRegisterStrip =
+    !isWhatsAppGroup(contact?.whatsapp_number) && !contact?.patient && !contact?.patient_id;
 
   const [startingAttendance, setStartingAttendance] = useState(false);
 
@@ -1191,6 +1228,14 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
 
   // Seletor e Atualização Dinâmica de Status dentro do Chat
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  // Menu ⋮ do topo (como o do WhatsApp): situação, transferir, fila, finalizar, cadastro
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const headerMenuItemClass =
+    'w-full px-5 py-2.5 text-left text-[14.5px] text-[#3b4a54] hover:bg-[#f5f6f6] flex items-center gap-3 cursor-pointer disabled:opacity-50';
+  const closeHeaderMenuAnd = (fn?: () => void) => () => {
+    setHeaderMenuOpen(false);
+    fn?.();
+  };
   const [showReturnToQueueModal, setShowReturnToQueueModal] = useState(false);
   const [changingStatus, setChangingStatus] = useState(false);
 
@@ -1292,8 +1337,8 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
     if (status === 0) {
       const isRetrying = msg && retryingMsgId === msg.id;
       return (
-        <span className="flex items-center gap-1 text-rose-300 font-semibold" title="Falha no envio da mensagem">
-          <AlertCircle className="w-3.5 h-3.5 text-rose-300" />
+        <span className="flex items-center gap-1 text-rose-600 font-semibold" title="Falha no envio da mensagem">
+          <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
           {msg && (
             <button
               type="button"
@@ -1302,7 +1347,7 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                 e.stopPropagation();
                 handleRetryMessage(msg);
               }}
-              className="hover:underline cursor-pointer text-[9px] bg-rose-900/70 hover:bg-rose-900 text-rose-100 px-1.5 py-0.5 rounded border border-rose-400/40"
+              className="hover:underline cursor-pointer text-[9px] bg-rose-50 hover:bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded border border-rose-200"
               title="Clique para tentar reenviar esta mensagem pelo WhatsApp"
             >
               {isRetrying ? 'Reenviando...' : 'Reenviar'}
@@ -1311,10 +1356,10 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
         </span>
       );
     }
-    if (status === 1) return <Check className="w-3.5 h-3.5 text-slate-400" title="Pendente" />;
-    if (status === 2) return <Check className="w-3.5 h-3.5 text-slate-400" title="Enviado ao servidor" />;
-    if (status === 3) return <CheckCheck className="w-3.5 h-3.5 text-slate-400" title="Entregue" />;
-    if (status >= 4) return <CheckCheck className="w-3.5 h-3.5 text-blue-500" title="Lido" />;
+    if (status === 1) return <Check className="w-4 h-4 text-[#8696a0]" title="Enviada" />;
+    if (status === 2) return <Check className="w-4 h-4 text-[#8696a0]" title="Enviada" />;
+    if (status === 3) return <CheckCheck className="w-4 h-4 text-[#8696a0]" title="Entregue" />;
+    if (status >= 4) return <CheckCheck className="w-4 h-4 text-[#53bdeb]" title="Lida" />;
     return null;
   };
 
@@ -1380,7 +1425,7 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
           handleFilesAdded(e.dataTransfer.files);
         }
       }}
-      className="flex-1 flex flex-col h-full bg-slate-100/70 relative overflow-hidden"
+      className="flex-1 flex flex-col h-full bg-[#efeae2] relative overflow-hidden"
     >
       {/* Drag & Drop Visual Overlay */}
       {isDraggingOver && (
@@ -1393,354 +1438,275 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
         </div>
       )}
 
-      {/* Top Header */}
-      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-y-2 gap-x-2 px-3 sm:px-6 py-2.5 lg:py-3.5 bg-white border-b border-slate-200/80 shadow-2xs z-10 shrink-0">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 order-1 lg:order-none">
-          {onBackMobile && (
-            <button
-              onClick={onBackMobile}
-              aria-label="Voltar para as conversas"
-              className="lg:hidden tap-target -ml-1 shrink-0 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 cursor-pointer"
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-          )}
+      {/* Topo — como o do WhatsApp: voltar, foto, nome, lupa, botão principal e menu ⋮ */}
+      <div className="flex items-center gap-1 sm:gap-2 pl-1 pr-2 sm:px-4 h-[60px] lg:h-16 bg-white lg:bg-[#f0f2f5] border-b border-[#e9edef] lg:border-[#d1d7db] shrink-0 z-20 pt-safe lg:pt-0 box-content lg:box-border">
+        {onBackMobile && (
+          <button
+            onClick={onBackMobile}
+            aria-label="Voltar para as conversas"
+            className="lg:hidden w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[#54656f] hover:bg-[#f0f2f5] cursor-pointer"
+          >
+            <ArrowLeft className="w-6 h-6" />
+          </button>
+        )}
 
-          <div className="relative shrink-0">
-            <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm overflow-hidden border border-slate-200 shadow-2xs">
-              {contactPhoto ? (
-                <img src={contactPhoto} alt={getContactDisplayName(contact)} className="w-full h-full object-cover" />
-              ) : (
-                <span>{getContactInitial(contact)}</span>
-              )}
-            </div>
-            <div
-              className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white ${
-                isAttendanceActive
-                  ? conversation.status === 'em_atendimento'
-                    ? 'bg-emerald-500'
-                    : 'bg-amber-500'
-                  : 'bg-slate-400'
-              }`}
-            />
-          </div>
-
+        {/* Foto + nome: tocar abre os dados do contato (igual ao WhatsApp) */}
+        <button
+          type="button"
+          onClick={onToggleContext}
+          className="flex items-center gap-3 min-w-0 flex-1 text-left rounded-lg py-1 pr-2 cursor-pointer hover:bg-black/[0.03]"
+          title="Dados do contato"
+        >
+          <WhatsAppAvatar
+            photoUrl={contactPhoto}
+            name={getContactDisplayName(contact)}
+            isGroup={isWhatsAppGroup(contact?.whatsapp_number)}
+            size={40}
+          />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-bold text-slate-800 truncate max-w-[60vw] sm:max-w-xs">
-                {getContactDisplayName(contact)}
-              </h3>
-              <button
-                type="button"
-                onClick={handleSyncProfilePic}
-                disabled={syncingPic}
-                className="p-1 text-slate-400 hover:text-emerald-600 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
-                title="Sincronizar foto do perfil no WhatsApp"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${syncingPic ? 'animate-spin text-emerald-600' : ''}`} />
-              </button>
-              {isWhatsAppGroup(contact?.whatsapp_number) ? (
-                <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold flex items-center gap-1">
-                  <Users className="w-3 h-3 text-purple-700" />
-                  Grupo
-                </span>
-              ) : contact?.patient || contact?.patient_id ? (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                  Paciente
-                </span>
-              ) : (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" />
-                    Não cadastrado
-                  </span>
-                  {onOpenCreatePatient && (
-                    <button
-                      type="button"
-                      onClick={onOpenCreatePatient}
-                      className="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1"
-                      title="Cadastrar este contato como paciente"
-                    >
-                      <Plus className="w-2.5 h-2.5" />
-                      Cadastrar
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!showContext && onToggleContext) onToggleContext();
-                    }}
-                    className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1"
-                    title="Vincular a um paciente existente (abre painel lateral)"
-                  >
-                    <UserCheck className="w-2.5 h-2.5" />
-                    Vincular
-                  </button>
-                </div>
-              )}
-              {!isAttendanceActive && (
-                <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-medium hidden sm:inline">
-                  Sem atendimento ativo
-                </span>
-              )}
-              {headerNextAppointment && (
-                <button
-                  type="button"
-                  onClick={onToggleContext}
-                  className="px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 hover:bg-teal-100 text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer hidden md:inline-flex"
-                  title="Próxima Consulta Agendada (Clique para ver detalhes no painel lateral)"
-                >
-                  <Calendar className="w-3 h-3 text-teal-600" />
-                  <span>Consulta: {formatDateBr(headerNextAppointment.date)} às {headerNextAppointment.startTime}</span>
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <p className="text-xs text-slate-500 font-mono">
-                {formatPhoneDisplay(contact?.whatsapp_number || '')}
-              </p>
-              {conversation.assigned_user?.name && (
-                <span className="text-[11px] text-slate-400 font-sans">
-                  • Atendente: <strong className="text-slate-600 font-medium">{conversation.assigned_user.name}</strong>
-                </span>
-              )}
-            </div>
-            {relatedPatients.length > 1 && (
-              <div className="flex items-center gap-1.5 lg:flex-wrap mt-1 overflow-x-auto lg:overflow-visible scroll-x-touch">
-                <span className="text-[10px] font-bold text-slate-500 shrink-0 whitespace-nowrap">Pacientes relacionados:</span>
-                {relatedPatients.map((p) => (
-                  <span
-                    key={p.id}
-                    className={`inline-flex items-center shrink-0 whitespace-nowrap rounded-full text-[10px] font-bold border overflow-hidden ${
-                      selectedClinicalPatientId === p.id
-                        ? 'bg-emerald-600 border-emerald-600 text-white'
-                        : 'bg-white border-slate-200 text-slate-700'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedClinicalPatientId(p.id)}
-                      title="Selecionar para ações clínicas (anexar documento, abrir prontuário)"
-                      className={`px-2 py-0.5 cursor-pointer transition-colors ${
-                        selectedClinicalPatientId === p.id ? '' : 'hover:bg-emerald-50'
-                      }`}
-                    >
-                      {p.name}{p.isPrimary ? ' — Titular' : ''}
-                    </button>
-                    {onOpenPatientRecord && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenPatientRecord(p.id);
-                        }}
-                        title={`Abrir ficha completa de ${p.name}`}
-                        className={`pl-1 pr-2 py-0.5 cursor-pointer border-l transition-colors ${
-                          selectedClinicalPatientId === p.id
-                            ? 'border-emerald-500 hover:bg-emerald-700'
-                            : 'border-slate-200 hover:bg-slate-100'
-                        }`}
-                      >
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </div>
-            )}
+            <h3 className="text-[16px] text-[#111b21] truncate leading-tight">{getContactDisplayName(contact)}</h3>
+            <p className="text-[13px] text-[#667781] truncate leading-tight mt-0.5">
+              {[
+                headerStatusLabel,
+                conversation.assigned_user?.name
+                  ? `Atendente: ${isAssignedToMe ? 'você' : conversation.assigned_user.whatsapp_display_name || conversation.assigned_user.name}`
+                  : null,
+                formatPhoneDisplay(contact?.whatsapp_number || ''),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
           </div>
-        </div>
+        </button>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 w-full lg:w-auto lg:shrink-0 order-3 lg:order-none">
-          {!isAttendanceActive ? (
-            <button
-              type="button"
-              onClick={handleStartAttendance}
-              disabled={startingAttendance}
-              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
-              title="Iniciar um novo ciclo de atendimento para este contato"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>{startingAttendance ? 'Iniciando...' : 'Iniciar Atendimento'}</span>
-            </button>
-          ) : (
+        {/* Botão principal (o único visível): Assumir / Finalizar. Sem atendimento, o "Iniciar" fica na barra de baixo. */}
+        {!isAttendanceActive ? null : !isAssignedToMe ? (
+          <button
+            type="button"
+            onClick={handleClaim}
+            className="shrink-0 h-9 px-3 sm:px-4 rounded-full bg-[#00a884] hover:bg-[#008f72] text-white text-[13px] font-medium flex items-center gap-1.5 cursor-pointer"
+            title="Assumir este atendimento"
+          >
+            <UserCheck className="w-4 h-4" />
+            <span>Assumir</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowFinalizeModal(true)}
+            className="shrink-0 h-9 px-3 sm:px-4 rounded-full border border-[#00a884] text-[#008069] hover:bg-[#d8fdd2]/60 text-[13px] font-medium flex items-center gap-1.5 cursor-pointer"
+            title="Finalizar este atendimento"
+          >
+            <CheckCircle className="w-4 h-4" />
+            <span>Finalizar</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setIsSearchOpen((prev) => !prev);
+            if (!isSearchOpen) {
+              setTimeout(() => searchInputRef.current?.focus(), 60);
+            }
+          }}
+          className={`hidden sm:flex shrink-0 w-10 h-10 rounded-full items-center justify-center text-[#54656f] transition-colors cursor-pointer ${
+            isSearchOpen ? 'bg-black/[0.08]' : 'hover:bg-black/[0.05]'
+          }`}
+          title="Pesquisar nesta conversa"
+          aria-label="Pesquisar nesta conversa"
+        >
+          <Search className="w-5 h-5" />
+        </button>
+
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setHeaderMenuOpen((v) => !v)}
+            className={`w-10 h-10 rounded-full flex items-center justify-center text-[#54656f] transition-colors cursor-pointer ${
+              headerMenuOpen ? 'bg-black/[0.08]' : 'hover:bg-black/[0.05]'
+            }`}
+            title="Mais opções"
+            aria-label="Mais opções da conversa"
+            aria-haspopup="menu"
+            aria-expanded={headerMenuOpen}
+          >
+            <MoreVertical className="w-5 h-5" />
+          </button>
+
+          {headerMenuOpen && (
             <>
-              {!isAssignedToMe && (
-                <button
-                  onClick={handleClaim}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5"
-                >
-                  <UserCheck className="w-3.5 h-3.5" />
-                  <span>Assumir</span>
+              <div className="fixed inset-0 z-30" onClick={() => setHeaderMenuOpen(false)} />
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-1 w-64 max-h-[75vh] overflow-y-auto bg-white rounded-xl shadow-[0_4px_20px_rgba(11,20,26,0.18)] py-2 z-40 animate-in fade-in zoom-in-95 duration-100"
+              >
+                <button role="menuitem" type="button" onClick={closeHeaderMenuAnd(onToggleContext)} className={headerMenuItemClass}>
+                  <Info className="w-[18px] h-[18px] text-[#54656f]" /> Dados do contato
                 </button>
-              )}
-
-              {/* Seletor Discreto de Status de Atendimento */}
-              <div className="relative">
                 <button
+                  role="menuitem"
                   type="button"
-                  onClick={() => setStatusDropdownOpen((prev) => !prev)}
-                  disabled={changingStatus}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs ${
-                    conversation.status === 'aguardando_cliente'
-                      ? 'bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-200'
-                      : conversation.status === 'aguardando_interno'
-                      ? 'bg-purple-50 hover:bg-purple-100 text-purple-800 border-purple-200'
-                      : conversation.status === 'na_fila'
-                      ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
-                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
-                  }`}
-                  title="Alterar status deste atendimento"
+                  onClick={closeHeaderMenuAnd(() => {
+                    setIsSearchOpen(true);
+                    setTimeout(() => searchInputRef.current?.focus(), 60);
+                  })}
+                  className={`${headerMenuItemClass} sm:hidden`}
                 >
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      conversation.status === 'aguardando_cliente'
-                        ? 'bg-blue-500'
-                        : conversation.status === 'aguardando_interno'
-                        ? 'bg-purple-500'
-                        : conversation.status === 'na_fila'
-                        ? 'bg-amber-500'
-                        : 'bg-emerald-500'
-                    }`}
-                  />
-                  <span>
-                    {conversation.status === 'aguardando_cliente'
-                      ? 'Aguardando Paciente'
-                      : conversation.status === 'aguardando_interno'
-                      ? 'Aguardando Interno'
-                      : conversation.status === 'na_fila'
-                      ? 'Na Fila'
-                      : 'Em Atendimento'}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+                  <Search className="w-[18px] h-[18px] text-[#54656f]" /> Pesquisar na conversa
                 </button>
 
-                {statusDropdownOpen && (
+                {isAttendanceActive && (
                   <>
-                    <div
-                      className="fixed inset-0 z-30"
-                      onClick={() => setStatusDropdownOpen(false)}
-                    />
-                    <div className="absolute right-0 top-full mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1.5 text-xs animate-in fade-in zoom-in-95 duration-150">
-                      <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Alterar Status
-                      </div>
-
+                    <div className="my-1.5 border-t border-[#e9edef]" />
+                    <p className="px-5 pt-1 pb-1.5 text-[12px] font-medium text-[#008069]">Situação do atendimento</p>
+                    {([
+                      { id: 'em_atendimento', label: 'Em atendimento', dot: 'bg-[#25d366]' },
+                      { id: 'aguardando_cliente', label: 'Aguardando paciente', dot: 'bg-blue-500' },
+                      { id: 'aguardando_interno', label: 'Aguardando interno', dot: 'bg-purple-500' },
+                    ] as const).map((opt) => (
                       <button
+                        key={opt.id}
+                        role="menuitemradio"
+                        aria-checked={conversation.status === opt.id}
                         type="button"
-                        onClick={() => handleUpdateStatus('em_atendimento')}
-                        className={`w-full px-3 py-2 text-left flex items-center justify-between hover:bg-slate-50 transition-colors cursor-pointer ${
-                          conversation.status === 'em_atendimento' ? 'text-emerald-700 font-bold bg-emerald-50/50' : 'text-slate-700'
-                        }`}
+                        disabled={changingStatus}
+                        onClick={closeHeaderMenuAnd(() => handleUpdateStatus(opt.id))}
+                        className={headerMenuItemClass}
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                          <span>Em Atendimento</span>
-                        </div>
-                        {conversation.status === 'em_atendimento' && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                        <span className="w-[18px] flex justify-center">
+                          <span className={`w-2.5 h-2.5 rounded-full ${opt.dot}`} />
+                        </span>
+                        <span className="flex-1">{opt.label}</span>
+                        {conversation.status === opt.id && <Check className="w-4 h-4 text-[#00a884]" />}
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateStatus('aguardando_cliente')}
-                        className={`w-full px-3 py-2 text-left flex items-center justify-between hover:bg-slate-50 transition-colors cursor-pointer ${
-                          conversation.status === 'aguardando_cliente' ? 'text-blue-700 font-bold bg-blue-50/50' : 'text-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-blue-500" />
-                          <span>Aguardando Paciente</span>
-                        </div>
-                        {conversation.status === 'aguardando_cliente' && <Check className="w-3.5 h-3.5 text-blue-600" />}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateStatus('aguardando_interno')}
-                        className={`w-full px-3 py-2 text-left flex items-center justify-between hover:bg-slate-50 transition-colors cursor-pointer ${
-                          conversation.status === 'aguardando_interno' ? 'text-purple-700 font-bold bg-purple-50/50' : 'text-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-purple-500" />
-                          <span>Aguardando Interno</span>
-                        </div>
-                        {conversation.status === 'aguardando_interno' && <Check className="w-3.5 h-3.5 text-purple-600" />}
-                      </button>
-
-                      <div className="my-1 border-t border-slate-100" />
-
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateStatus('na_fila')}
-                        className="w-full px-3 py-2 text-left flex items-center gap-2 text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer"
-                      >
-                        <Clock className="w-3.5 h-3.5 text-amber-600" />
-                        <span>Devolver para Fila</span>
-                      </button>
-                    </div>
+                    ))}
+                    <div className="my-1.5 border-t border-[#e9edef]" />
+                    <button role="menuitem" type="button" onClick={closeHeaderMenuAnd(() => setShowTransferModal(true))} className={headerMenuItemClass}>
+                      <ArrowRightLeft className="w-[18px] h-[18px] text-[#54656f]" /> Transferir atendimento
+                    </button>
+                    <button role="menuitem" type="button" onClick={closeHeaderMenuAnd(() => handleUpdateStatus('na_fila'))} className={headerMenuItemClass}>
+                      <Clock className="w-[18px] h-[18px] text-[#54656f]" /> Devolver para a fila
+                    </button>
+                    <button role="menuitem" type="button" onClick={closeHeaderMenuAnd(() => setShowFinalizeModal(true))} className={headerMenuItemClass}>
+                      <CheckCircle className="w-[18px] h-[18px] text-[#54656f]" /> Finalizar atendimento
+                    </button>
                   </>
                 )}
+
+                <div className="my-1.5 border-t border-[#e9edef]" />
+                {!isWhatsAppGroup(contact?.whatsapp_number) && !contact?.patient && !contact?.patient_id && (
+                  <>
+                    {onOpenCreatePatient && (
+                      <button role="menuitem" type="button" onClick={closeHeaderMenuAnd(onOpenCreatePatient)} className={headerMenuItemClass}>
+                        <Plus className="w-[18px] h-[18px] text-[#54656f]" /> Cadastrar como paciente
+                      </button>
+                    )}
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={closeHeaderMenuAnd(() => {
+                        if (!showContext && onToggleContext) onToggleContext();
+                      })}
+                      className={headerMenuItemClass}
+                    >
+                      <UserCheck className="w-[18px] h-[18px] text-[#54656f]" /> Vincular a um paciente
+                    </button>
+                  </>
+                )}
+                <button role="menuitem" type="button" disabled={syncingPic} onClick={closeHeaderMenuAnd(handleSyncProfilePic)} className={headerMenuItemClass}>
+                  <RefreshCw className={`w-[18px] h-[18px] text-[#54656f] ${syncingPic ? 'animate-spin' : ''}`} /> Atualizar foto do contato
+                </button>
               </div>
-
-              <button
-                onClick={() => setShowTransferModal(true)}
-                className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
-                title="Transferir conversa"
-              >
-                <ArrowRightLeft className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Transferir</span>
-              </button>
-
-              <button
-                onClick={() => setShowFinalizeModal(true)}
-                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
-                title="Finalizar atendimento"
-              >
-                <CheckCircle className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Finalizar</span>
-              </button>
             </>
           )}
         </div>
-
-        {/* Pesquisa e informações: na linha do topo no mobile */}
-        <div className="flex items-center gap-1.5 shrink-0 order-2 lg:order-none">
-  {/* Botão de Pesquisa nesta conversa */}
-  <button
-    type="button"
-    onClick={() => {
-      setIsSearchOpen((prev) => !prev);
-      if (!isSearchOpen) {
-        setTimeout(() => searchInputRef.current?.focus(), 60);
-      }
-    }}
-    className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-      isSearchOpen
-        ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-    }`}
-    title="Pesquisar nesta conversa"
-  >
-    <Search className="w-4 h-4" />
-  </button>
-
-  {onToggleContext && (
-    <button
-      onClick={onToggleContext}
-      className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-        showContext
-          ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
-      }`}
-      title="Informações do contato e histórico"
-    >
-      <Info className="w-4 h-4" />
-    </button>
-  )}
-        </div>
       </div>
+
+      {/* Faixa de informações da clínica (o que o WhatsApp não tem): cadastro, consulta e pacientes do número */}
+      {(showRegisterStrip || headerNextAppointment || relatedPatients.length > 1) && (
+        <div className="flex items-center gap-2 px-3 sm:px-4 py-1.5 bg-white lg:bg-[#f0f2f5] border-b border-[#e9edef] lg:border-[#d1d7db] shrink-0 overflow-x-auto scroll-x-touch z-10">
+          {showRegisterStrip && (
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="flex items-center gap-1 text-[12px] text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5 whitespace-nowrap">
+                <AlertCircle className="w-3 h-3" /> Não cadastrado
+              </span>
+              {onOpenCreatePatient && (
+                <button
+                  type="button"
+                  onClick={onOpenCreatePatient}
+                  className="text-[12px] font-medium text-[#008069] hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  Cadastrar
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!showContext && onToggleContext) onToggleContext();
+                }}
+                className="text-[12px] font-medium text-[#008069] hover:underline whitespace-nowrap cursor-pointer"
+              >
+                Vincular
+              </button>
+            </div>
+          )}
+          {headerNextAppointment && (
+            <button
+              type="button"
+              onClick={onToggleContext}
+              className="shrink-0 flex items-center gap-1 text-[12px] text-[#00594a] bg-[#d8fdd2]/70 border border-[#a8e6a0] rounded-full px-2 py-0.5 whitespace-nowrap cursor-pointer hover:bg-[#d8fdd2]"
+              title="Próxima consulta agendada (abre os dados do contato)"
+            >
+              <Calendar className="w-3 h-3" />
+              Consulta: {formatDateBr(headerNextAppointment.date)} às {headerNextAppointment.startTime}
+            </button>
+          )}
+          {relatedPatients.length > 1 && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[12px] text-[#667781] whitespace-nowrap">Pacientes deste número:</span>
+              {relatedPatients.map((p) => (
+                <span
+                  key={p.id}
+                  className={`inline-flex items-center shrink-0 whitespace-nowrap rounded-full text-[12px] border overflow-hidden ${
+                    selectedClinicalPatientId === p.id
+                      ? 'bg-[#00a884] border-[#00a884] text-white'
+                      : 'bg-white border-[#d1d7db] text-[#3b4a54]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedClinicalPatientId(p.id)}
+                    title="Selecionar para ações clínicas (anexar documento, abrir prontuário)"
+                    className={`px-2 py-0.5 cursor-pointer transition-colors ${
+                      selectedClinicalPatientId === p.id ? '' : 'hover:bg-[#f0f2f5]'
+                    }`}
+                  >
+                    {p.name}{p.isPrimary ? ' — Titular' : ''}
+                  </button>
+                  {onOpenPatientRecord && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenPatientRecord(p.id);
+                      }}
+                      title={`Abrir ficha completa de ${p.name}`}
+                      className={`pl-1 pr-2 py-0.5 cursor-pointer border-l transition-colors ${
+                        selectedClinicalPatientId === p.id
+                          ? 'border-white/40 hover:bg-[#008f72]'
+                          : 'border-[#d1d7db] hover:bg-[#f0f2f5]'
+                      }`}
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Barra de Pesquisa dentro da Conversa */}
       {isSearchOpen && (
@@ -1815,9 +1781,10 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
       <div
         ref={messagesContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto p-4 sm:p-6 pb-2 relative"
+        className="flex-1 overflow-y-auto px-3 sm:px-[6%] lg:px-[7%] pt-3 pb-2 relative"
+        style={WA_WALLPAPER_STYLE}
       >
-        <div ref={messagesContentRef} className="space-y-3 min-h-full flex flex-col justify-end">
+        <div ref={messagesContentRef} className="space-y-[3px] min-h-full flex flex-col justify-end">
         {loadingTimeline ? (
           <div className="flex items-center justify-center h-full text-xs text-slate-400">
             Carregando mensagens...
@@ -1856,7 +1823,7 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                 <React.Fragment key={item.id}>
                   {showDateHeader && (
                     <div className="flex justify-center my-3">
-                      <span className="px-3 py-1 rounded-full bg-slate-200/80 border border-slate-300/60 text-slate-600 text-[10px] font-bold uppercase tracking-wider shadow-2xs">
+                      <span className="px-3 py-1.5 rounded-lg bg-white text-[#54656f] text-[12.5px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
                         {formatTimelineDate(itemDate)}
                       </span>
                     </div>
@@ -1864,15 +1831,13 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
 
                   <div className="flex justify-center my-4">
                     <div
-                      className={`px-4 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-2 shadow-2xs ${
-                        isStart
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                          : 'bg-slate-100 border-slate-300/80 text-slate-700'
+                      className={`px-3 py-1.5 rounded-lg text-[12.5px] flex items-center gap-2 bg-[#ffeecd] text-[#54656f] text-center shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${
+                        isStart ? '' : ''
                       }`}
                     >
                       {isStart ? (
                         <>
-                          <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                          <div className="w-2 h-2 rounded-full bg-[#25d366] shrink-0" />
                           <span>
                             Atendimento iniciado em {formattedDate} às {formattedTime}
                             {marker.assigned_user_name ? ` • Atendente: ${marker.assigned_user_name}` : ''}
@@ -1907,12 +1872,16 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
               const authorLabel = isHumanAttendant
                 ? formatAttendantAuthorLabel(authorData, msg.sender_id, currentUserId)
                 : null;
+              // Bolhas seguidas do mesmo lado ficam juntas; só a primeira tem o "rabinho" (como no WhatsApp)
+              const prevTimelineMsg =
+                prevItem && prevItem.type === 'message' ? (prevItem.data.item as WhatsAppMessage) : null;
+              const hasTail = !prevTimelineMsg || prevTimelineMsg.from_me !== msg.from_me || showDateHeader;
 
               return (
                 <React.Fragment key={msg.id}>
                   {showDateHeader && (
                     <div className="flex justify-center my-3">
-                      <span className="px-3 py-1 rounded-full bg-slate-200/80 border border-slate-300/60 text-slate-600 text-[10px] font-bold uppercase tracking-wider shadow-2xs">
+                      <span className="px-3 py-1.5 rounded-lg bg-white text-[#54656f] text-[12.5px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
                         {formatTimelineDate(itemDate)}
                       </span>
                     </div>
@@ -1920,61 +1889,75 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
 
                   <div
                     id={`msg-${msg.id}`}
-                    className={`flex flex-col group ${isMine ? 'items-end' : 'items-start'} transition-all duration-300 rounded-2xl`}
+                    className={`flex flex-col group ${isMine ? 'items-end' : 'items-start'} ${hasTail ? 'mt-2.5' : ''} transition-all duration-300 rounded-2xl`}
                   >
                     <div
-                      className={`relative max-w-[85%] sm:max-w-md md:max-w-lg rounded-2xl px-4 py-2.5 shadow-2xs text-xs transition-all ${
+                      className={`relative max-w-[85%] sm:max-w-md md:max-w-lg rounded-lg px-2.5 pt-1.5 pb-1 text-[14.2px] leading-[19px] transition-all ${
                         msg.msg_type === 'sticker'
                           ? 'bg-transparent shadow-none p-0'
                           : isMine
-                          ? 'bg-emerald-600 text-white rounded-tr-xs'
-                          : 'bg-white text-slate-800 border border-slate-200/80 rounded-tl-xs'
+                          ? `bg-[#d9fdd3] text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${hasTail ? 'rounded-tr-none' : ''}`
+                          : `bg-white text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${hasTail ? 'rounded-tl-none' : ''}`
                       }`}
                     >
+                      {/* "Rabinho" da bolha, como no WhatsApp (só na primeira de uma sequência) */}
+                      {hasTail && msg.msg_type !== 'sticker' && (
+                        <span aria-hidden="true" className={`absolute top-0 ${isMine ? '-right-2' : '-left-2'}`}>
+                          <svg width="8" height="13" viewBox="0 0 8 13">
+                            {isMine ? (
+                              <path d="M5.188 0H0v11.193l6.467-8.625C7.526 1.156 6.958 0 5.188 0z" fill="#d9fdd3" />
+                            ) : (
+                              <path d="M2.812 0H8v11.193L1.533 2.568C.474 1.156 1.042 0 2.812 0z" fill="#ffffff" />
+                            )}
+                          </svg>
+                        </span>
+                      )}
                       {/* Autoria Visual Interna do Atendente — SEMPRE EM NEGRITO */}
                       {isHumanAttendant && authorLabel && (
                         <div
                           className={`mb-1.5 text-[11px] font-bold flex items-center gap-1.5 ${
                             msg.msg_type === 'sticker'
                               ? 'bg-slate-900/80 text-white px-2.5 py-0.5 rounded-full shadow-2xs w-fit mb-1'
-                              : 'text-emerald-100 opacity-95'
+                              : 'text-[#1f7a5a]'
                           }`}
                         >
-                          <User className="w-3 h-3 text-emerald-300 shrink-0" />
+                          <User className="w-3 h-3 shrink-0" />
                           <span className="font-bold tracking-tight">{authorLabel}</span>
                         </div>
                       )}
 
                       {/* Tag de Mensagem Transacional da Agenda */}
-                      {msg.origin && msg.origin !== 'attendant' && (
+                      {msg.origin && TRANSACTIONAL_ORIGINS.has(msg.origin) && (
                         <div
                           className={`mb-2 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 w-fit ${
                             isMine
-                              ? 'bg-emerald-700/80 text-emerald-100 border border-emerald-500/50'
-                              : 'bg-teal-50 text-teal-800 border border-teal-200'
+                              ? 'bg-black/[0.05] text-[#3b4a54]'
+                              : 'bg-black/[0.04] text-[#3b4a54]'
                           }`}
                         >
                           {msg.origin === 'appointment_confirmation' && (
                             <>
-                              <Bell className="w-3 h-3 text-amber-300" />
+                              <Bell className="w-3 h-3 text-amber-600" />
                               <span>Confirmação de Agendamento</span>
                             </>
                           )}
-                          {msg.origin === 'appointment_reminder' && (
+                          {(msg.origin === 'appointment_reminder' ||
+                            msg.origin === 'appointment_reminder_24h' ||
+                            msg.origin === 'appointment_reminder_2h') && (
                             <>
-                              <Clock className="w-3 h-3 text-cyan-300" />
+                              <Clock className="w-3 h-3 text-cyan-700" />
                               <span>Lembrete de Consulta</span>
                             </>
                           )}
                           {msg.origin === 'appointment_reschedule' && (
                             <>
-                              <RefreshCw className="w-3 h-3 text-teal-300" />
+                              <RefreshCw className="w-3 h-3 text-teal-700" />
                               <span>Reagendamento de Consulta</span>
                             </>
                           )}
                           {msg.origin === 'appointment_cancellation' && (
                             <>
-                              <AlertCircle className="w-3 h-3 text-rose-300" />
+                              <AlertCircle className="w-3 h-3 text-rose-600" />
                               <span>Aviso de Cancelamento</span>
                             </>
                           )}
@@ -1993,8 +1976,8 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                           onClick={() => handleScrollToMessage(msg.reply_to_id)}
                           className={`mb-2 p-2 rounded-lg border-l-4 text-[11px] cursor-pointer hover:opacity-90 transition-opacity ${
                             isMine
-                              ? 'bg-emerald-700/60 border-emerald-300 text-emerald-100'
-                              : 'bg-slate-100 border-emerald-600 text-slate-600'
+                              ? 'bg-black/[0.05] border-[#06cf9c] text-[#54656f]'
+                              : 'bg-black/[0.05] border-[#53bdeb] text-[#54656f]'
                           }`}
                           title="Clique para ir até a mensagem citada"
                         >
@@ -2071,14 +2054,14 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                         <div
                           className={`p-3 rounded-xl border my-1 max-w-xs ${
                             isMine
-                              ? 'bg-emerald-700/50 border-emerald-500/80 text-white'
-                              : 'bg-slate-50 border-slate-200 text-slate-800'
+                              ? 'bg-black/[0.04] border-transparent text-[#111b21]'
+                              : 'bg-black/[0.04] border-transparent text-[#111b21]'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 mb-2">
                             <div
                               className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${
-                                isMine ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-800'
+                                isMine ? 'bg-[#dfe5e7] text-white' : 'bg-[#dfe5e7] text-white'
                               }`}
                             >
                               <UserCheck className="w-4 h-4" />
@@ -2094,7 +2077,7 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                                   }
                                 })()}
                               </p>
-                              <p className={`text-[10px] ${isMine ? 'text-emerald-200' : 'text-slate-500'}`}>
+                              <p className="text-[11px] text-[#667781]">
                                 Cartão de Contato
                               </p>
                             </div>
@@ -2117,8 +2100,8 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                             }}
                             className={`w-full py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                               isMine
-                                ? 'bg-emerald-600/80 hover:bg-emerald-600 text-white border border-emerald-400/40'
-                                : 'bg-white hover:bg-slate-100 border border-slate-200 text-slate-700'
+                                ? 'bg-white/70 hover:bg-white text-[#008069] border border-black/5'
+                                : 'bg-white/70 hover:bg-white text-[#008069] border border-black/5'
                             }`}
                           >
                             <Copy className="w-3.5 h-3.5" />
@@ -2139,11 +2122,11 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                           }}
                           className={`flex items-center gap-3 p-2.5 rounded-xl border mb-2 cursor-pointer transition-colors ${
                             isMine
-                              ? 'bg-emerald-700/50 border-emerald-500/80 hover:bg-emerald-700'
-                              : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                              ? 'bg-[#c9f0c2]/60 border-transparent hover:bg-[#c9f0c2]'
+                              : 'bg-[#f5f6f6] border-transparent hover:bg-[#eceff1]'
                           }`}
                         >
-                          <div className="p-2 rounded-lg bg-white/20 text-current">
+                          <div className="p-2 rounded-lg bg-[#e9edef] text-[#54656f]">
                             <FileText className="w-5 h-5" />
                           </div>
                           <div className="flex-1 min-w-0">
@@ -2202,7 +2185,7 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                         if (!displayContent.trim()) return null;
 
                         return (
-                          <p className={`whitespace-pre-wrap break-words font-normal ${isMine ? 'text-white' : 'text-slate-800'}`}>
+                          <p className="whitespace-pre-wrap break-words font-normal text-[#111b21]">
                             {renderHighlightedText(displayContent, searchQuery)}
                           </p>
                         );
@@ -2211,9 +2194,7 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                       {/* Rodapé da Mensagem (Hora + Status) */}
                       {msg.msg_type !== 'sticker' && (
                         <div
-                          className={`flex items-center justify-end gap-1 mt-1 text-[10px] ${
-                            isMine ? 'text-emerald-200' : 'text-slate-400'
-                          }`}
+                          className="flex items-center justify-end gap-1 -mt-0.5 text-[11px] text-[#667781] float-right ml-2 relative top-1"
                         >
                           <span>
                             {new Date(msg.created_at).toLocaleTimeString([], {
@@ -2226,7 +2207,7 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                       )}
 
                       {/* Ações Rápidas (Hover) */}
-                      <div className="absolute top-1 right-2 hidden group-hover:flex items-center gap-1 bg-slate-900/85 text-white rounded-lg px-1.5 py-0.5 shadow-md z-10">
+                      <div className="absolute -top-3 right-2 hidden group-hover:flex items-center gap-0.5 bg-white text-[#54656f] rounded-full px-1 py-0.5 shadow-[0_2px_5px_rgba(11,20,26,0.2)] z-10">
                         {/* Seletor de Reação Rápida */}
                         <div className="relative">
                           <button
@@ -2302,13 +2283,13 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                 <React.Fragment key={note.id}>
                   {showDateHeader && (
                     <div className="flex justify-center my-3">
-                      <span className="px-3 py-1 rounded-full bg-slate-200/80 border border-slate-300/60 text-slate-600 text-[10px] font-bold uppercase tracking-wider shadow-2xs">
+                      <span className="px-3 py-1.5 rounded-lg bg-white text-[#54656f] text-[12.5px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
                         {formatTimelineDate(itemDate)}
                       </span>
                     </div>
                   )}
                   <div className="flex justify-center my-2">
-                    <div className="max-w-md w-full bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-xs shadow-2xs">
+                    <div className="max-w-md w-full bg-[#fff8c5] border border-amber-200/80 rounded-lg p-3 text-[13px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
                       <div className="flex items-center justify-between font-semibold text-amber-900 mb-1 text-[11px]">
                         <div className="flex items-center gap-1.5">
                           <Lock className="w-3.5 h-3.5 text-amber-600" />
@@ -2360,24 +2341,24 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                 <React.Fragment key={item.id}>
                   {showDateHeader && (
                     <div className="flex justify-center my-3">
-                      <span className="px-3 py-1 rounded-full bg-slate-200/80 border border-slate-300/60 text-slate-600 text-[10px] font-bold uppercase tracking-wider shadow-2xs">
+                      <span className="px-3 py-1.5 rounded-lg bg-white text-[#54656f] text-[12.5px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
                         {formatTimelineDate(itemDate)}
                       </span>
                     </div>
                   )}
                   <div className="flex justify-center my-2">
-                    <div className="max-w-md w-auto px-3.5 py-1.5 rounded-xl bg-purple-50/80 border border-purple-200/80 text-purple-950 text-xs shadow-2xs text-center">
+                    <div className="max-w-md w-auto px-3 py-1.5 rounded-lg bg-white text-[#54656f] text-[12.5px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] text-center">
                       <div className="flex items-center justify-center gap-1.5 font-semibold">
                         <ArrowRightLeft className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                         <span>
                           Atendimento transferido: <strong>{fromName}</strong> → <strong>{toName}</strong>
                         </span>
-                        <span className="text-[10px] text-purple-400 font-normal">
+                        <span className="text-[11px] text-[#8696a0] font-normal">
                           • {transferTime}
                         </span>
                       </div>
                       {reasonText && (
-                        <p className="text-[11px] text-purple-700/90 mt-0.5 italic">
+                        <p className="text-[11.5px] text-[#667781] mt-0.5 italic">
                           Motivo: {reasonText}
                         </p>
                       )}
@@ -2392,13 +2373,13 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
               <React.Fragment key={item.id}>
                 {showDateHeader && (
                   <div className="flex justify-center my-3">
-                    <span className="px-3 py-1 rounded-full bg-slate-200/80 border border-slate-300/60 text-slate-600 text-[10px] font-bold uppercase tracking-wider shadow-2xs">
+                    <span className="px-3 py-1.5 rounded-lg bg-white text-[#54656f] text-[12.5px] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
                       {formatTimelineDate(itemDate)}
                     </span>
                   </div>
                 )}
                 <div className="flex justify-center my-1.5">
-                  <div className="px-3 py-1 rounded-full bg-slate-200/70 border border-slate-300 text-slate-600 text-[11px] font-medium flex items-center gap-1.5 shadow-2xs">
+                  <div className="px-3 py-1.5 rounded-lg bg-white text-[#54656f] text-[12.5px] flex items-center gap-1.5 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
                     <span>{(item.data.item as any).description || 'Atualização no atendimento'}</span>
                     <span className="text-[10px] text-slate-400">
                       {new Date(item.created_at).toLocaleTimeString([], {
@@ -2422,12 +2403,12 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
           <button
             type="button"
             onClick={() => scrollToBottom('smooth')}
-            className="flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-full shadow-lg hover:shadow-xl transition-all cursor-pointer text-xs font-semibold group"
+            className="flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-[#f5f6f6] text-[#54656f] rounded-full shadow-[0_2px_5px_rgba(11,20,26,0.26)] transition-all cursor-pointer text-[13px] font-medium group"
           >
             <span className="text-sm transition-transform group-hover:translate-y-0.5">↓</span>
             <span>Nova mensagem</span>
             {unreadIncomingCount > 1 && (
-              <span className="px-1.5 py-0.2 bg-white text-emerald-800 rounded-full text-[10px] font-bold">
+              <span className="px-1.5 py-0.2 bg-[#25d366] text-white rounded-full text-[11px] font-bold">
                 {unreadIncomingCount}
               </span>
             )}
@@ -2437,9 +2418,9 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
 
       {/* Replying Banner */}
       {isAttendanceActive && replyingTo && (
-        <div className="px-4 py-2 bg-emerald-50 border-t border-emerald-200 flex items-center justify-between text-xs text-emerald-900 animate-in fade-in shrink-0">
+        <div className="mx-2 sm:mx-4 mt-2 px-3 py-2 bg-white border-l-4 border-[#06cf9c] rounded-lg flex items-center justify-between text-[13px] text-[#111b21] animate-in fade-in shrink-0">
           <div className="flex items-center gap-2 overflow-hidden">
-            <Reply className="w-4 h-4 text-emerald-600 shrink-0" />
+            <Reply className="w-4 h-4 text-[#008069] shrink-0" />
             <div className="truncate">
               <span className="font-bold">Respondendo a {replyingTo.from_me ? 'você' : getContactDisplayName(contact)}: </span>
               <span className="text-slate-600 truncate">{replyingTo.content || 'Mídia'}</span>
@@ -2447,9 +2428,10 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
           </div>
           <button
             onClick={() => setReplyingTo(null)}
-            className="p-1 hover:bg-emerald-100 rounded-lg cursor-pointer"
+            className="p-1 hover:bg-[#f0f2f5] rounded-full cursor-pointer"
+            aria-label="Cancelar resposta"
           >
-            <X className="w-4 h-4 text-emerald-700" />
+            <X className="w-4 h-4 text-[#54656f]" />
           </button>
         </div>
       )}
@@ -2546,13 +2528,13 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
 
       {/* Composer Bar ou Banner de Modo Somente Consulta */}
       {!isAttendanceActive ? (
-        <div className="p-4 bg-slate-50 border-t border-slate-200/90 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left shrink-0 z-10">
+        <div className="px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#f0f2f5] border-t border-[#d1d7db] flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left shrink-0 z-10">
           <div className="flex items-center gap-3 text-slate-600 text-xs">
             <div className="p-2 rounded-xl bg-slate-200/70 text-slate-600 shrink-0 hidden sm:flex">
               <Info className="w-4 h-4" />
             </div>
             <div>
-              <p className="font-semibold text-slate-800">Modo Somente Consulta</p>
+              <p className="font-semibold text-[#111b21] text-[13px]">Só leitura</p>
               <p className="text-[11px] text-slate-500">
                 Para enviar uma mensagem ou interagir com este contato, inicie um atendimento.
               </p>
@@ -2562,14 +2544,14 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
             type="button"
             onClick={handleStartAttendance}
             disabled={startingAttendance}
-            className="w-full sm:w-auto px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer shrink-0"
+            className="w-full sm:w-auto px-5 py-2.5 bg-[#00a884] hover:bg-[#008f72] text-white rounded-full text-[13px] font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer shrink-0"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
             <span>{startingAttendance ? 'Iniciando...' : 'Iniciar Atendimento'}</span>
           </button>
         </div>
       ) : (
-        <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white border-t border-slate-200 flex items-end gap-2 relative shrink-0 z-10">
+        <div className="px-2 sm:px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-[#f0f2f5] flex items-end gap-1 sm:gap-2 relative shrink-0 z-10">
           {/* Hidden File Input com multiple */}
           <input
             type="file"
@@ -2589,10 +2571,11 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={sending || isRecording || isInternalNote}
-            className="p-2.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer disabled:opacity-40"
-            title="Anexar arquivos ou imagens (seleção múltipla)"
+            className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[#54656f] hover:bg-black/5 transition-colors cursor-pointer disabled:opacity-40"
+            title="Anexar fotos, vídeos ou documentos"
+            aria-label="Anexar arquivos"
           >
-            <Paperclip className="w-5 h-5" />
+            <Plus className="w-6 h-6" />
           </button>
 
           {/* Internal Note Toggle Button */}
@@ -2600,11 +2583,12 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
             type="button"
             onClick={() => setIsInternalNote(!isInternalNote)}
             disabled={sending || isRecording || attachmentQueue.length > 0}
-            className={`p-2.5 rounded-xl transition-all cursor-pointer ${
+            className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center transition-all cursor-pointer ${
               isInternalNote
-                ? 'bg-amber-500 text-white shadow-xs ring-2 ring-amber-400'
-                : 'text-slate-500 hover:text-amber-700 hover:bg-amber-50'
+                ? 'bg-amber-500 text-white shadow-xs'
+                : 'text-[#54656f] hover:bg-black/5'
             }`}
+            aria-label="Nota interna"
             title={
               isInternalNote
                 ? 'Modo Nota Interna ATIVO (clique para voltar para WhatsApp)'
@@ -2665,14 +2649,12 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                     ? 'Escreva uma nota interna (visível apenas para a equipe)...'
                     : attachmentQueue.length > 0
                     ? 'Adicione uma legenda aos arquivos anexados (opcional)...'
-                    : isDesktopViewport
-                    ? 'Digite uma mensagem... (Enter para enviar, Shift+Enter para quebra)'
-                    : 'Digite uma mensagem...'
+                    : 'Digite uma mensagem'
                 }
-                className={`w-full px-3.5 py-2.5 text-xs rounded-xl focus:outline-hidden resize-none max-h-32 transition-all ${
+                className={`block w-full px-4 py-[11px] text-[15px] leading-5 rounded-[22px] lg:rounded-lg focus:outline-hidden resize-none max-h-32 transition-colors ${
                   isInternalNote
-                    ? 'bg-amber-50 border border-amber-300 text-amber-950 placeholder:text-amber-700/60 focus:ring-2 focus:ring-amber-500'
-                    : 'bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:bg-white text-slate-800'
+                    ? 'bg-[#fff8c5] border border-amber-300 text-amber-950 placeholder:text-amber-700/70'
+                    : 'bg-white border border-transparent text-[#111b21] placeholder:text-[#8696a0]'
                 }`}
               />
             </div>
@@ -2686,7 +2668,7 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                   type="button"
                   onClick={handleSendAttachments}
                   disabled={sending}
-                  className="p-2.5 rounded-xl shadow-md transition-colors cursor-pointer disabled:opacity-50 text-white bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 flex items-center gap-1.5"
+                  className="h-11 min-w-11 px-3 shrink-0 rounded-full transition-colors cursor-pointer disabled:opacity-50 text-white bg-[#00a884] hover:bg-[#008f72] flex items-center justify-center gap-1.5"
                   title={`Enviar ${attachmentQueue.length} ${attachmentQueue.length === 1 ? 'arquivo' : 'arquivos'}`}
                 >
                   <Send className="w-4 h-4" />
@@ -2699,11 +2681,10 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                   type="button"
                   onClick={handleSendText}
                   disabled={sending}
-                  className={`p-2.5 rounded-xl shadow-md transition-colors cursor-pointer disabled:opacity-50 text-white ${
-                    isInternalNote
-                      ? 'bg-amber-600 hover:bg-amber-500 active:bg-amber-700'
-                      : 'bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700'
+                  className={`w-11 h-11 shrink-0 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 text-white ${
+                    isInternalNote ? 'bg-amber-600 hover:bg-amber-500' : 'bg-[#00a884] hover:bg-[#008f72]'
                   }`}
+                  aria-label={isInternalNote ? 'Salvar nota interna' : 'Enviar mensagem'}
                   title={isInternalNote ? 'Salvar Nota Interna' : 'Enviar mensagem'}
                 >
                   <Send className="w-4 h-4" />
@@ -2713,8 +2694,9 @@ export const WhatsAppChatArea: React.FC<WhatsAppChatAreaProps> = ({
                   type="button"
                   onClick={startRecording}
                   disabled={sending}
-                  className="p-2.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
+                  className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center bg-[#00a884] hover:bg-[#008f72] text-white transition-colors cursor-pointer"
                   title="Gravar áudio"
+                  aria-label="Gravar áudio"
                 >
                   <Mic className="w-5 h-5" />
                 </button>

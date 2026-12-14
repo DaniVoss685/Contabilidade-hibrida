@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   MessageSquare,
+  MessageSquareText,
   Columns3,
-  RefreshCw,
   Plus,
   Settings,
-  AlertCircle,
   Inbox,
+  Users,
+  History,
+  Lock,
 } from 'lucide-react';
 import {
   WhatsAppConversation,
@@ -18,7 +20,7 @@ import {
 import { DentalWhatsAppService } from '../../services/dentalWhatsAppService';
 import { supabase, SupabaseService } from '../../lib/supabaseClient';
 import { db } from '../../lib/db';
-import { WhatsAppSidebar, WhatsAppTab } from './WhatsAppSidebar';
+import { WhatsAppSidebar, WhatsAppTab, WhatsAppSection } from './WhatsAppSidebar';
 import { WhatsAppChatArea } from './WhatsAppChatArea';
 import { WhatsAppContextDrawer } from './WhatsAppContextDrawer';
 import { WhatsAppKanban } from './WhatsAppKanban';
@@ -50,6 +52,8 @@ interface WhatsAppMainViewProps {
   initialConversationId?: string;
   initialContactId?: string;
   onConsumedInitialConversation?: () => void;
+  /** Celular: abre o menu do sistema (a aba WhatsApp é tela cheia e esconde o topo do sistema). */
+  onOpenSystemMenu?: () => void;
 }
 
 export const WhatsAppMainView: React.FC<WhatsAppMainViewProps> = ({
@@ -63,6 +67,7 @@ export const WhatsAppMainView: React.FC<WhatsAppMainViewProps> = ({
   initialConversationId,
   initialContactId,
   onConsumedInitialConversation,
+  onOpenSystemMenu,
 }) => {
   const [conversations, setConversations] = useState<WhatsAppConversation[]>([]);
   const [history, setHistory] = useState<WhatsAppConversation[]>([]);
@@ -750,204 +755,272 @@ export const WhatsAppMainView: React.FC<WhatsAppMainViewProps> = ({
     };
   }, [isChatOpen]);
 
+  // Mobile: a aba WhatsApp inteira é tela cheia, como o app do WhatsApp (o topo do sistema some via
+  // CSS — ver index.css; o menu do sistema abre pelo botão ☰ no topo da lista).
+  useEffect(() => {
+    document.body.dataset.waFullscreen = '1';
+    return () => {
+      delete document.body.dataset.waFullscreen;
+    };
+  }, []);
+
+  // Seções da navegação (barra de ícones no computador / botões embaixo no celular).
+  const section: WhatsAppSection =
+    viewMode === 'kanban'
+      ? 'kanban'
+      : activeTab === 'em_fila'
+      ? 'fila'
+      : activeTab === 'contatos'
+      ? 'contatos'
+      : activeTab === 'historico'
+      ? 'historico'
+      : 'conversas';
+
+  const goToSection = (next: WhatsAppSection) => {
+    if (next === 'kanban') {
+      setViewMode('kanban');
+      return;
+    }
+    setViewMode('chat');
+    setActiveTab(
+      next === 'fila' ? 'em_fila' : next === 'contatos' ? 'contatos' : next === 'historico' ? 'historico' : 'em_atendimento'
+    );
+  };
+
+  const isActiveConv = (c: WhatsAppConversation) => c.status !== 'finalizado' && c.status !== 'arquivado';
+  const queueCount = conversations.filter((c) => isActiveConv(c) && !c.assigned_to).length;
+  const unreadAttendanceChats = conversations.filter(
+    (c) => isActiveConv(c) && Boolean(c.assigned_to) && (c.unread_count || 0) > 0
+  ).length;
+
+  const navItems: { id: WhatsAppSection; label: string; icon: React.ElementType; badge?: number; mobile: boolean }[] = [
+    { id: 'conversas', label: 'Conversas', icon: MessageSquareText, badge: unreadAttendanceChats, mobile: true },
+    { id: 'fila', label: 'Fila', icon: Inbox, badge: queueCount, mobile: true },
+    { id: 'kanban', label: 'Kanban', icon: Columns3, mobile: true },
+    { id: 'contatos', label: 'Contatos', icon: Users, mobile: true },
+    { id: 'historico', label: 'Histórico', icon: History, mobile: false },
+  ];
+
   return (
-    <div className="flex flex-col h-full flex-1 min-h-0 bg-white sm:rounded-2xl sm:border border-slate-200/80 shadow-xs overflow-hidden">
-      {/* Top View Bar (Alternador Chat vs Kanban) */}
-      <div className={`${isChatOpen ? 'hidden lg:flex' : 'flex'} items-center justify-between gap-2 px-3 sm:px-6 py-2 sm:py-2.5 bg-white border-b border-slate-200/80 z-10 shrink-0`}>
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 shrink-0">
-            <MessageSquare className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-sm font-bold text-slate-800 truncate">
-              <span className="sm:hidden">WhatsApp</span>
-              <span className="hidden sm:inline">Atendimento & WhatsApp</span>
-            </h1>
-          </div>
+    <div className="flex h-full flex-1 min-h-0 bg-white lg:rounded-2xl lg:border border-[#d1d7db] overflow-hidden">
+      {/* Barra de ícones (computador) — como a coluna da esquerda do WhatsApp Web */}
+      <nav
+        aria-label="Seções do WhatsApp"
+        className="hidden lg:flex flex-col items-center justify-between w-16 shrink-0 bg-[#f0f2f5] border-r border-[#d1d7db] py-3"
+      >
+        <div className="flex flex-col items-center gap-1.5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => goToSection(item.id)}
+                title={item.label}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
+                className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  active ? 'bg-[#d9dbdf] text-[#111b21]' : 'text-[#54656f] hover:bg-[#e2e5e8]'
+                }`}
+              >
+                <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.2 : 1.8} />
+                {item.badge ? (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#25d366] text-white text-[10px] font-bold flex items-center justify-center">
+                    {item.badge > 99 ? '99+' : item.badge}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsSettingsOpen(true)}
+          title="Configurações da conexão do WhatsApp"
+          aria-label="Configurações da conexão do WhatsApp"
+          className="w-10 h-10 rounded-full flex items-center justify-center text-[#54656f] hover:bg-[#e2e5e8] transition-colors cursor-pointer"
+        >
+          <Settings className="w-[22px] h-[22px]" strokeWidth={1.8} />
+        </button>
+      </nav>
+
+      <div className="flex-1 min-w-0 flex flex-col min-h-0">
+        <div className="flex-1 min-h-0 flex overflow-hidden">
+          {viewMode === 'kanban' ? (
+            /* MODO KANBAN */
+            <WhatsAppKanban
+              conversations={conversations}
+              history={history}
+              tenantId={tenantId}
+              currentUserId={currentUserId}
+              staffMembers={staffMembers}
+              onSelectConversation={(conv) => {
+                consumedInitialConvRef.current = conv.id;
+                setSelectedConversation(conv);
+                setViewMode('chat');
+              }}
+              onRefresh={() => loadConversations(false)}
+              onBackToChat={() => goToSection('conversas')}
+            />
+          ) : (
+            <>
+              {/* Lista de conversas */}
+              <div
+                className={`${
+                  selectedConversation ? 'hidden lg:flex' : 'flex'
+                } w-full lg:w-[360px] xl:w-[420px] shrink-0 h-full min-h-0 overflow-hidden`}
+              >
+                <WhatsAppSidebar
+                  conversations={conversations}
+                  history={history}
+                  contacts={contacts}
+                  contactRelations={contactRelations}
+                  selectedConversationId={selectedConversation?.id}
+                  onSelectConversation={(conv) => {
+                    consumedInitialConvRef.current = conv.id;
+                    setSelectedConversation(conv);
+                  }}
+                  onSelectContact={handleSelectContact}
+                  activeTab={activeTab}
+                  section={section}
+                  onChangeSection={goToSection}
+                  onOpenNewContact={() => setIsNewContactOpen(true)}
+                  onOpenSettings={() => setIsSettingsOpen(true)}
+                  onRefresh={() => loadConversations(false)}
+                  onOpenSystemMenu={onOpenSystemMenu}
+                  currentUserId={currentUserId}
+                  currentUserRole={
+                    currentUserRole || staffMembers.find((s) => s.id === currentUserId)?.role
+                  }
+                  staffMembers={staffMembers}
+                  loading={loading}
+                />
+              </div>
+
+              {/* Conversa aberta ou tela de boas-vindas */}
+              {selectedConversation ? (
+                <div className="flex-1 min-h-0 flex h-full overflow-hidden">
+                  <WhatsAppChatArea
+                    key={`${tenantId}_${selectedConversation.id}`}
+                    conversation={selectedConversation}
+                    tenantId={tenantId}
+                    currentUserId={currentUserId}
+                    currentUserName={currentUserName}
+                    onBackMobile={() => setSelectedConversation(null)}
+                    onToggleContext={() => setShowContext(!showContext)}
+                    showContext={showContext}
+                    onConversationUpdated={() => loadConversations(false)}
+                    onSelectConversation={(conv) => setSelectedConversation(conv)}
+                    realtimeMessageEvent={activeChatRealtimeEvent}
+                    onOpenCreatePatient={handleOpenCreatePatient}
+                    relatedPatients={relatedPatients}
+                    selectedClinicalPatientId={selectedClinicalPatientId}
+                    onSelectClinicalPatient={setSelectedClinicalPatientId}
+                    effectiveClinicalPatientId={effectiveClinicalPatientId}
+                    onOpenPatientRecord={onNavigateToPatient}
+                  />
+
+                  {/* Gaveta de Contexto do Atendimento */}
+                  <WhatsAppContextDrawer
+                    isOpen={showContext}
+                    onClose={() => setShowContext(false)}
+                    conversation={selectedConversation}
+                    timelineItems={[]}
+                    tenantId={tenantId}
+                    currentUserId={currentUserId}
+                    onOpenEditContact={() => setIsEditContactOpen(true)}
+                    onOpenPatientModal={handleOpenCreatePatient}
+                    onNoteAdded={() => loadConversations(false)}
+                    onNavigateToAgenda={onNavigateToAgenda}
+                    relatedPatients={relatedPatients}
+                    selectedClinicalPatientId={selectedClinicalPatientId}
+                    onSelectClinicalPatient={setSelectedClinicalPatientId}
+                    effectiveClinicalPatientId={effectiveClinicalPatientId}
+                    onOpenPatientRecord={onNavigateToPatient}
+                    onOpenScheduleModal={(patId) => {
+                      setSchedulePatientId(patId);
+                      setScheduleRescheduleFrom(null);
+                      setScheduleModalOpen(true);
+                    }}
+                    onOpenAppointmentDetails={(app) => {
+                      setDetailsAppointment(app);
+                      setDetailsModalOpen(true);
+                    }}
+                    onRescheduleAppointment={(app) => {
+                      setScheduleRescheduleFrom(app);
+                      setSchedulePatientId(app.patientId);
+                      setScheduleModalOpen(true);
+                    }}
+                    onTimelineRefresh={() => loadConversations(false)}
+                  />
+                </div>
+              ) : (
+                /* Tela de boas-vindas — como a do WhatsApp Web */
+                <div className="hidden lg:flex flex-1 flex-col items-center justify-center bg-[#f0f2f5] border-l border-[#d1d7db] px-10 text-center relative">
+                  <div className="w-24 h-24 rounded-full bg-[#dfe5e7] text-[#8696a0] flex items-center justify-center mb-6">
+                    <MessageSquare className="w-11 h-11" strokeWidth={1.5} />
+                  </div>
+                  <h3 className="text-[28px] font-light text-[#41525d] mb-3">Atendimento WhatsApp</h3>
+                  <p className="text-sm text-[#667781] max-w-md leading-relaxed mb-7">
+                    Escolha uma conversa na lista para continuar o atendimento. Para falar com um
+                    paciente que ainda não está na lista, abra <strong className="font-semibold">Contatos</strong> ou comece uma nova conversa.
+                  </p>
+                  <button
+                    onClick={() => setIsNewContactOpen(true)}
+                    className="px-5 py-2.5 bg-[#00a884] hover:bg-[#008f72] text-white text-sm font-medium rounded-full shadow-sm transition-colors cursor-pointer flex items-center gap-2"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Nova conversa
+                  </button>
+                  <p className="absolute bottom-8 text-xs text-[#8696a0] flex items-center gap-1.5">
+                    <Lock className="w-3 h-3" />
+                    Conversas da clínica, visíveis apenas para a equipe autorizada
+                  </p>
+                </div>
+              )}
+            </>
+          )}
         </div>
 
-        {/* View Mode Toggle */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
-            <button
-              onClick={() => setViewMode('chat')}
-              className={`px-3 py-2 sm:py-1 text-xs font-semibold rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-                viewMode === 'chat'
-                  ? 'bg-white text-emerald-700 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Chat</span>
-            </button>
-            <button
-              onClick={() => setViewMode('kanban')}
-              className={`px-3 py-2 sm:py-1 text-xs font-semibold rounded-lg flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
-                viewMode === 'kanban'
-                  ? 'bg-white text-emerald-700 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Columns3 className="w-3.5 h-3.5" />
-              <span>Kanban</span>
-            </button>
-          </div>
-
-          <button
-            onClick={() => loadConversations(false)}
-            className="tap-target text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-            aria-label="Atualizar lista"
-            title="Atualizar lista"
+        {/* Botões de baixo (celular) — como a barra do app do WhatsApp */}
+        {!isChatOpen && (
+          <nav
+            aria-label="Seções do WhatsApp"
+            className="lg:hidden shrink-0 bg-white border-t border-[#e9edef] grid grid-cols-4 pb-safe"
           >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Main Content Area */}
-      <div className="flex-1 min-h-0 flex overflow-hidden">
-        {viewMode === 'kanban' ? (
-          /* MODO KANBAN */
-          <WhatsAppKanban
-            conversations={conversations}
-            history={history}
-            tenantId={tenantId}
-            currentUserId={currentUserId}
-            staffMembers={staffMembers}
-            onSelectConversation={(conv) => {
-              consumedInitialConvRef.current = conv.id;
-              setSelectedConversation(conv);
-              setViewMode('chat');
-            }}
-            onRefresh={() => loadConversations(false)}
-            onBackToChat={() => setViewMode('chat')}
-          />
-        ) : (
-          /* MODO CHAT TRADICIONAL */
-          <>
-            {/* Sidebar com Lista de Conversas */}
-            <div
-              className={`${
-                selectedConversation ? 'hidden lg:flex' : 'flex'
-              } w-full lg:w-84 xl:w-96 shrink-0 h-full min-h-0 overflow-hidden`}
-            >
-              <WhatsAppSidebar
-                conversations={conversations}
-                history={history}
-                contacts={contacts}
-                contactRelations={contactRelations}
-                selectedConversationId={selectedConversation?.id}
-                onSelectConversation={(conv) => {
-                  consumedInitialConvRef.current = conv.id;
-                  setSelectedConversation(conv);
-                }}
-                onSelectContact={handleSelectContact}
-                activeTab={activeTab}
-                onChangeTab={setActiveTab}
-                onOpenNewContact={() => setIsNewContactOpen(true)}
-                onOpenSettings={() => setIsSettingsOpen(true)}
-                currentUserId={currentUserId}
-                currentUserRole={
-                  currentUserRole || staffMembers.find((s) => s.id === currentUserId)?.role
-                }
-                staffMembers={staffMembers}
-                loading={loading}
-              />
-            </div>
-
-            {/* Área Central de Conversa ou Estado Vazio */}
-            {selectedConversation ? (
-              <div className="flex-1 min-h-0 flex h-full overflow-hidden">
-                <WhatsAppChatArea
-                  key={`${tenantId}_${selectedConversation.id}`}
-                  conversation={selectedConversation}
-                  tenantId={tenantId}
-                  currentUserId={currentUserId}
-                  currentUserName={currentUserName}
-                  onBackMobile={() => setSelectedConversation(null)}
-                  onToggleContext={() => setShowContext(!showContext)}
-                  showContext={showContext}
-                  onConversationUpdated={() => loadConversations(false)}
-                  onSelectConversation={(conv) => setSelectedConversation(conv)}
-                  realtimeMessageEvent={activeChatRealtimeEvent}
-                  onOpenCreatePatient={handleOpenCreatePatient}
-                  relatedPatients={relatedPatients}
-                  selectedClinicalPatientId={selectedClinicalPatientId}
-                  onSelectClinicalPatient={setSelectedClinicalPatientId}
-                  effectiveClinicalPatientId={effectiveClinicalPatientId}
-                  onOpenPatientRecord={onNavigateToPatient}
-                />
-
-                {/* Gaveta de Contexto do Atendimento */}
-                <WhatsAppContextDrawer
-                  isOpen={showContext}
-                  onClose={() => setShowContext(false)}
-                  conversation={selectedConversation}
-                  timelineItems={[]}
-                  tenantId={tenantId}
-                  currentUserId={currentUserId}
-                  onOpenEditContact={() => setIsEditContactOpen(true)}
-                  onOpenPatientModal={handleOpenCreatePatient}
-                  onNoteAdded={() => loadConversations(false)}
-                  onNavigateToAgenda={onNavigateToAgenda}
-                  relatedPatients={relatedPatients}
-                  selectedClinicalPatientId={selectedClinicalPatientId}
-                  onSelectClinicalPatient={setSelectedClinicalPatientId}
-                  effectiveClinicalPatientId={effectiveClinicalPatientId}
-                  onOpenPatientRecord={onNavigateToPatient}
-                  onOpenScheduleModal={(patId) => {
-                    setSchedulePatientId(patId);
-                    setScheduleRescheduleFrom(null);
-                    setScheduleModalOpen(true);
-                  }}
-                  onOpenAppointmentDetails={(app) => {
-                    setDetailsAppointment(app);
-                    setDetailsModalOpen(true);
-                  }}
-                  onRescheduleAppointment={(app) => {
-                    setScheduleRescheduleFrom(app);
-                    setSchedulePatientId(app.patientId);
-                    setScheduleModalOpen(true);
-                  }}
-                  onTimelineRefresh={() => loadConversations(false)}
-                />
-              </div>
-            ) : (
-              /* Estado Vazio */
-              <div className="hidden lg:flex flex-1 flex-col items-center justify-center p-8 bg-slate-50/50 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4 shadow-xs">
-                  <MessageSquare className="w-8 h-8" />
-                </div>
-                <h3 className="text-base font-bold text-slate-800 mb-1">Central de Atendimento</h3>
-                <p className="text-xs text-slate-500 max-w-sm mb-4">
-                  Selecione uma conversa ativa na barra lateral para continuar o atendimento.
-                </p>
-
-                <div className="flex flex-col gap-2 max-w-sm w-full mb-6 text-xs text-slate-600 bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-2xs text-left">
-                  <div className="flex items-start gap-2">
-                    <span className="text-emerald-600 font-bold">•</span>
-                    <p>
-                      <strong>Para contatos já cadastrados:</strong> Acesse a aba <strong>Contatos</strong> ao lado e clique no contato para abrir ou iniciar um atendimento.
-                    </p>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <span className="text-emerald-600 font-bold">•</span>
-                    <p>
-                      <strong>Para novo contato ou vínculo com paciente:</strong> Utilize o botão abaixo.
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setIsNewContactOpen(true)}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md transition-colors cursor-pointer flex items-center gap-2"
-                >
-                  <Plus className="w-4 h-4" />
-                  Cadastrar Novo Contato / Vincular Paciente
-                </button>
-              </div>
-            )}
-          </>
+            {navItems
+              .filter((item) => item.mobile)
+              .map((item) => {
+                const Icon = item.icon;
+                const active = section === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => goToSection(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className="flex flex-col items-center gap-1 pt-2.5 pb-2 cursor-pointer"
+                  >
+                    <span
+                      className={`relative w-16 h-8 rounded-full flex items-center justify-center transition-colors ${
+                        active ? 'bg-[#d8fdd2] text-[#111b21]' : 'text-[#54656f]'
+                      }`}
+                    >
+                      <Icon className="w-6 h-6" strokeWidth={active ? 2.2 : 1.8} />
+                      {item.badge ? (
+                        <span className="absolute -top-1.5 left-[38px] min-w-[18px] h-[18px] px-1 rounded-full bg-[#25d366] text-white text-[10px] font-bold flex items-center justify-center border-2 border-white box-content">
+                          {item.badge > 99 ? '99+' : item.badge}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className={`text-[12px] ${active ? 'font-bold text-[#111b21]' : 'font-medium text-[#54656f]'}`}>
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+          </nav>
         )}
       </div>
 

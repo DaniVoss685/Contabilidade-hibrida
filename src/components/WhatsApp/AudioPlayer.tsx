@@ -237,10 +237,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   return (
     <div
       className={`flex items-center gap-2.5 p-2 rounded-2xl w-full max-w-[280px] sm:max-w-[320px] transition-colors border shadow-sm select-none ${
-        isSent
-          ? 'bg-emerald-800/85 border-emerald-500/70 text-white'
-          : 'bg-slate-100 border-slate-300/80 text-slate-800'
-      }`}
+        isSent ? 'text-[#111b21]' : 'text-[#111b21]'
+      } bg-transparent border-transparent shadow-none`}
     >
       <audio ref={audioRef} src={src} preload="auto" />
 
@@ -250,8 +248,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         onClick={togglePlayPause}
         className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-full transition-all cursor-pointer shadow-md focus:outline-hidden ${
           isSent
-            ? 'bg-white text-emerald-800 hover:bg-emerald-50 hover:scale-105 active:scale-95'
-            : 'bg-emerald-600 text-white hover:bg-emerald-500 hover:scale-105 active:scale-95'
+            ? 'bg-[#00a884] text-white hover:bg-[#008f72] active:scale-95'
+            : 'bg-[#00a884] text-white hover:bg-[#008f72] active:scale-95'
         }`}
         title={hasError ? (errorMessage || 'Erro ao reproduzir áudio - clique para tentar novamente') : (isPlaying ? 'Pausar' : 'Reproduzir')}
       >
@@ -266,9 +264,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       <div className="flex-1 min-w-[90px] flex flex-col justify-center gap-1.5">
         <div
           className={`relative h-2 w-full rounded-full overflow-hidden flex items-center group cursor-pointer transition-colors ${
-            isSent
-              ? 'bg-emerald-950/70 ring-1 ring-white/30'
-              : 'bg-slate-300 ring-1 ring-slate-400/30'
+            isSent ? 'bg-black/10' : 'bg-black/10'
           }`}
         >
           <input
@@ -282,7 +278,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
           />
           <div
             className={`absolute left-0 top-0 h-full rounded-full transition-all duration-75 ease-linear ${
-              isSent ? 'bg-white shadow-xs' : 'bg-emerald-600 shadow-xs'
+              isSent ? 'bg-[#00a884]' : 'bg-[#00a884]'
             }`}
             style={{ width: `${progressPercent}%` }}
           />
@@ -290,7 +286,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
         <div
           className={`flex items-center justify-between text-[11px] font-mono leading-none ${
-            isSent ? 'text-emerald-100 font-medium' : 'text-slate-600 font-medium'
+            isSent ? 'text-[#667781]' : 'text-[#667781]'
           }`}
         >
           <span>{formatTime(currentTime)}</span>
@@ -304,8 +300,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         onClick={handleSpeedChange}
         className={`px-1.5 py-0.5 text-[10px] font-bold rounded-md uppercase tracking-wider transition-colors cursor-pointer shrink-0 ${
           isSent
-            ? 'bg-white/20 hover:bg-white/30 text-white'
-            : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+            ? 'bg-black/5 hover:bg-black/10 text-[#54656f]'
+            : 'bg-black/5 hover:bg-black/10 text-[#54656f]'
         }`}
         title="Alternar velocidade de reprodução"
       >
@@ -318,8 +314,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         onClick={toggleMute}
         className={`p-1 shrink-0 rounded-lg transition-colors cursor-pointer ${
           isSent
-            ? 'text-emerald-200 hover:text-white hover:bg-white/10'
-            : 'text-slate-400 hover:text-slate-600 hover:bg-slate-200/60'
+            ? 'text-[#8696a0] hover:text-[#54656f] hover:bg-black/5'
+            : 'text-[#8696a0] hover:text-[#54656f] hover:bg-black/5'
         }`}
         title={isMuted ? 'Ativar som' : 'Silenciar'}
       >

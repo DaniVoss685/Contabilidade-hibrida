@@ -291,18 +291,10 @@ export const WhatsAppKanban: React.FC<WhatsAppKanbanProps> = ({
   return (
     <div className="flex-1 flex flex-col h-full bg-slate-50 overflow-hidden relative">
       {/* Top Filter Bar */}
-      <div className="p-4 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+      <div className="px-3 lg:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] lg:pt-3 pb-3 bg-white border-b border-[#e9edef] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <button
-            onClick={onBackToChat}
-            className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span>Voltar para Lista de Chat</span>
-          </button>
-          <h2 className="text-base font-bold text-slate-800 hidden sm:block">
-            Kanban de Atendimento WhatsApp
-          </h2>
+          {/* A volta para as conversas fica na barra de ícones / botões de baixo, como no WhatsApp */}
+          <h2 className="text-[22px] font-bold text-[#111b21]">Kanban</h2>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">

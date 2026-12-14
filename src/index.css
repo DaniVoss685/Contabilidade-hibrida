@@ -94,6 +94,8 @@ html.scroll-locked, html.scroll-locked body { overflow: hidden; }
 /* Barras superiores escondidas no WhatsApp mobile quando há conversa aberta (tela cheia de chat) */
 @media (max-width: 1023px) {
   body[data-wa-chat-open="1"] [data-app-topbar] { display: none; }
+  /* A aba WhatsApp inteira é tela cheia no celular, como o app do WhatsApp (menu do sistema pelo ☰ da lista) */
+  body[data-wa-fullscreen="1"] [data-app-topbar] { display: none; }
 }
 
 /* --------------------------------------------------------------------------

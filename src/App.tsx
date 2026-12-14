@@ -1048,6 +1048,7 @@ function AppContent() {
                 setSelectedPatientForViewId(patientId);
                 setCurrentTab('patients');
               }}
+              onOpenSystemMenu={() => setMobileMenuOpen(true)}
             />
           )}
 

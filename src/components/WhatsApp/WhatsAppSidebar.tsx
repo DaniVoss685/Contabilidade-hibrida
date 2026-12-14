@@ -4,19 +4,19 @@ import {
   Plus,
   Settings,
   MessageSquare,
-  Users,
-  Clock,
   CheckCheck,
-  FileText,
-  Mic,
-  Image as ImageIcon,
-  UserCheck,
   User,
+  Users,
   RefreshCw,
-  Archive,
+  MoreVertical,
+  Menu,
+  History,
+  ChevronDown,
+  X,
+  Inbox,
 } from 'lucide-react';
 import { WhatsAppConversation, WhatsAppContact, WhatsAppContactRelations } from '../../types/whatsapp';
-import { formatPhoneDisplay, getContactDisplayName, getContactInitial, isWhatsAppGroup } from '../../lib/phoneUtils';
+import { formatPhoneDisplay, getContactDisplayName, isWhatsAppGroup } from '../../lib/phoneUtils';
 import { resolveAttendantDisplayName } from '../../lib/attendantIdentity';
 import { getRoleLabel, hasPermission } from '../../lib/permissions';
 import { filterContacts, getContactTags, getContactDisplayNameForList, getContactSearchMatch } from '../../lib/contactsFilter';
@@ -35,11 +35,53 @@ function formatMessageTime(dateStr?: string | null): string {
   if (d.toDateString() === yesterday.toDateString()) {
     return 'Ontem';
   }
-  return d.toLocaleDateString([], { day: '2-digit', month: '2-digit' });
+  return d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
 
 export type WhatsAppTab = 'em_atendimento' | 'em_fila' | 'historico' | 'contatos';
 export type AttendanceFilterMode = 'mine' | 'all' | 'attendant';
+/** Seções da navegação do WhatsApp (barra de ícones no computador / botões embaixo no celular). */
+export type WhatsAppSection = 'conversas' | 'fila' | 'kanban' | 'contatos' | 'historico';
+
+const SECTION_TITLES: Record<WhatsAppSection, string> = {
+  conversas: 'Conversas',
+  fila: 'Fila de espera',
+  kanban: 'Kanban',
+  contatos: 'Contatos',
+  historico: 'Histórico',
+};
+
+/** Foto padrão cinza do WhatsApp (silhueta), usada quando o contato não tem foto. */
+export const WhatsAppAvatar: React.FC<{ photoUrl?: string | null; name: string; isGroup?: boolean; size?: number }> = ({
+  photoUrl,
+  name,
+  isGroup,
+  size = 49,
+}) => {
+  // Foto do WhatsApp expira: se o link quebrar, mostra a silhueta (nunca o texto do "alt").
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showPhoto = Boolean(photoUrl) && failedUrl !== photoUrl;
+  return (
+    <div
+      className="rounded-full bg-[#dfe5e7] text-white flex items-center justify-center overflow-hidden shrink-0"
+      style={{ width: size, height: size }}
+    >
+      {showPhoto ? (
+        <img
+          src={photoUrl!}
+          alt=""
+          aria-label={name}
+          className="w-full h-full object-cover"
+          onError={() => setFailedUrl(photoUrl!)}
+        />
+      ) : isGroup ? (
+        <Users style={{ width: size * 0.55, height: size * 0.55 }} strokeWidth={2} />
+      ) : (
+        <User style={{ width: size * 0.6, height: size * 0.6 }} strokeWidth={2} />
+      )}
+    </div>
+  );
+};
 
 interface WhatsAppSidebarProps {
   conversations: WhatsAppConversation[];
@@ -50,14 +92,23 @@ interface WhatsAppSidebarProps {
   onSelectConversation: (conv: WhatsAppConversation) => void;
   onSelectContact: (contact: WhatsAppContact) => void;
   activeTab: WhatsAppTab;
-  onChangeTab: (tab: WhatsAppTab) => void;
+  section: WhatsAppSection;
+  onChangeSection: (section: WhatsAppSection) => void;
   onOpenNewContact: () => void;
   onOpenSettings: () => void;
+  onRefresh?: () => void;
+  /** Celular: abre o menu do sistema (o topo do sistema fica escondido na aba WhatsApp). */
+  onOpenSystemMenu?: () => void;
   currentUserId?: string;
   currentUserRole?: string;
   staffMembers?: { id: string; name: string; role?: string; whatsapp_display_name?: string | null }[];
   loading?: boolean;
 }
+
+const chipClass = (active: boolean) =>
+  `shrink-0 px-3 py-1.5 rounded-full text-[13px] leading-none flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+    active ? 'bg-[#d8fdd2] text-[#008069] font-medium' : 'bg-[#f0f2f5] text-[#54656f] hover:bg-[#e9edef]'
+  }`;
 
 export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
   conversations,
@@ -68,15 +119,20 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
   onSelectConversation,
   onSelectContact,
   activeTab,
-  onChangeTab,
+  section,
+  onChangeSection,
   onOpenNewContact,
   onOpenSettings,
+  onRefresh,
+  onOpenSystemMenu,
   currentUserId,
   currentUserRole,
   staffMembers = [],
   loading,
 }) => {
   const [search, setSearch] = useState('');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Perfil gestor (OWNER/ADMIN) inicia em visão geral ("all"), outros iniciam em "mine"
   const isManager =
@@ -98,7 +154,6 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
       c.status !== 'finalizado' &&
       c.status !== 'arquivado'
   );
-  const emFilaCount = emFilaConvs.length;
 
   // 2. REGRA CANÔNICA — EM ATENDIMENTO: assigned_to IS NOT NULL
   const allEmAtendimentoConvs = conversations.filter(
@@ -112,11 +167,6 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
   const attendantConvs = allEmAtendimentoConvs.filter(
     (c) => c.assigned_to === selectedAttendantId
   );
-
-  // O badge principal da aba "Em Atendimento" reflete o total canônico de atendimentos ativos
-  const emAtendimentoCount = allEmAtendimentoConvs.length;
-
-  const totalUnread = conversations.reduce((acc, c) => acc + (c.unread_count || 0), 0);
 
   // Mapa de contagem de atendimentos ativos por atendente
   const attendantCounts = React.useMemo(() => {
@@ -132,7 +182,7 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
   const [attendantDropdownOpen, setAttendantDropdownOpen] = useState(false);
   const selectedAttendant = eligibleStaff.find((s) => s.id === selectedAttendantId);
 
-  // Filtragem da lista pelas 4 abas operacionais
+  // Filtragem da lista pela seção ativa
   let listToDisplay: WhatsAppConversation[] = [];
   if (activeTab === 'em_atendimento') {
     if (filterMode === 'mine') {
@@ -148,7 +198,11 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
     listToDisplay = history;
   }
 
-  // Filtragem por busca (respeitando estritamente a aba e o filtro ativo)
+  if (unreadOnly && activeTab !== 'historico') {
+    listToDisplay = listToDisplay.filter((c) => (c.unread_count || 0) > 0);
+  }
+
+  // Filtragem por busca (respeitando estritamente a seção e o filtro ativo)
   if (search.trim()) {
     const term = search.toLowerCase();
     listToDisplay = listToDisplay.filter((c) => {
@@ -176,241 +230,221 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
 
   const filteredContacts = filterContacts(contacts, search, contactRelations);
 
-  // Limpeza de Badges Redundantes:
-  // - "Transferido": NUNCA renderizar (transferência é evento interno da timeline)
-  // - "Em Atendimento": NÃO renderizar dentro da aba "Em Atendimento" (redundante)
-  // - "Na Fila": NÃO renderizar dentro da aba "Em Fila" (redundante)
-  const getStatusBadge = (status: string) => {
+  // Status discreto na linha (nunca "Transferido"; nunca redundante com a seção aberta)
+  const getStatusLabel = (status: string): { label: string; dot: string } | null => {
     if (status === 'transferido') return null;
     if (activeTab === 'em_atendimento' && status === 'em_atendimento') return null;
     if (activeTab === 'em_fila' && status === 'na_fila') return null;
-
     switch (status) {
       case 'aguardando_cliente':
-        return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-800">
-            Aguardando Paciente
-          </span>
-        );
+        return { label: 'Aguardando paciente', dot: 'bg-blue-500' };
       case 'aguardando_interno':
-        return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-100 text-purple-800">
-            Aguardando Interno
-          </span>
-        );
+        return { label: 'Aguardando interno', dot: 'bg-purple-500' };
       case 'finalizado':
-        return (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
-            Finalizado
-          </span>
-        );
+        return activeTab === 'historico' ? null : { label: 'Finalizado', dot: 'bg-[#8696a0]' };
       default:
         return null;
     }
   };
 
+  const title = section === 'conversas' ? 'Conversas' : SECTION_TITLES[section];
+  const searchPlaceholder =
+    section === 'contatos' ? 'Pesquisar contato, telefone ou paciente' : 'Pesquisar';
+
+  const emptyText =
+    activeTab === 'em_atendimento'
+      ? unreadOnly
+        ? 'Nenhuma conversa não lida.'
+        : filterMode === 'mine'
+        ? 'Você não tem conversas em atendimento agora.'
+        : filterMode === 'attendant'
+        ? 'Nenhuma conversa com este atendente.'
+        : 'Nenhuma conversa em atendimento agora.'
+      : activeTab === 'em_fila'
+      ? unreadOnly
+        ? 'Nenhuma conversa não lida na fila.'
+        : 'A fila de espera está vazia.'
+      : activeTab === 'historico'
+      ? 'Nenhuma conversa no histórico.'
+      : 'Nenhuma conversa encontrada.';
+
+  const closeMenuAnd = (fn?: () => void) => () => {
+    setMenuOpen(false);
+    fn?.();
+  };
+
   return (
-    <div className="w-full lg:w-84 xl:w-96 bg-white border-r border-slate-200 flex flex-col h-full min-h-0 shrink-0 overflow-hidden">
-      {/* Top Header */}
-      <div className="p-4 border-b border-slate-200/80 bg-slate-50/50 shrink-0">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-bold text-slate-800">Atendimento WhatsApp</h2>
-            {totalUnread > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold animate-pulse">
-                {totalUnread}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
+    <div className="w-full bg-white border-r border-[#d1d7db] flex flex-col h-full min-h-0 shrink-0 overflow-hidden pt-safe lg:pt-0">
+      {/* Cabeçalho — como o do WhatsApp */}
+      <div className="flex items-center justify-between gap-2 px-3 lg:px-4 pt-3 pb-2 shrink-0">
+        <div className="flex items-center gap-1 min-w-0">
+          {onOpenSystemMenu && (
             <button
-              onClick={onOpenNewContact}
-              className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-2xs transition-colors cursor-pointer"
-              title="Nova conversa / contato"
+              type="button"
+              onClick={onOpenSystemMenu}
+              className="lg:hidden w-10 h-10 -ml-1 rounded-full flex items-center justify-center text-[#54656f] hover:bg-[#f0f2f5] cursor-pointer"
+              aria-label="Abrir o menu do sistema"
+              title="Menu do sistema"
             >
-              <Plus className="w-4 h-4" />
+              <Menu className="w-6 h-6" />
             </button>
-            <button
-              onClick={onOpenSettings}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 transition-colors cursor-pointer"
-              title="Configurações da instância Evolution"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-          </div>
+          )}
+          <h2
+            className={`text-[22px] font-bold truncate ${
+              section === 'conversas' ? 'text-[#008069] lg:text-[#111b21]' : 'text-[#111b21]'
+            }`}
+          >
+            <span className="lg:hidden">{section === 'conversas' ? 'WhatsApp' : title}</span>
+            <span className="hidden lg:inline">{title}</span>
+          </h2>
         </div>
 
-        {/* Search Bar */}
-        <div className="relative">
-          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+        <div className="flex items-center gap-0.5 shrink-0 relative">
+          <button
+            type="button"
+            onClick={onOpenNewContact}
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[#54656f] hover:bg-[#f0f2f5] transition-colors cursor-pointer"
+            title="Nova conversa"
+            aria-label="Nova conversa"
+          >
+            <Plus className="w-6 h-6" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            className={`w-10 h-10 rounded-full flex items-center justify-center text-[#54656f] transition-colors cursor-pointer ${
+              menuOpen ? 'bg-[#e9edef]' : 'hover:bg-[#f0f2f5]'
+            }`}
+            title="Mais opções"
+            aria-label="Mais opções"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+          >
+            <MoreVertical className="w-5 h-5" />
+          </button>
+
+          {menuOpen && (
+            <>
+              <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} />
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-1 w-60 bg-white rounded-xl shadow-[0_4px_20px_rgba(11,20,26,0.18)] py-2 z-30 animate-in fade-in zoom-in-95 duration-100"
+              >
+                <button role="menuitem" type="button" onClick={closeMenuAnd(onOpenNewContact)} className="w-full px-5 py-2.5 text-left text-[14.5px] text-[#3b4a54] hover:bg-[#f5f6f6] flex items-center gap-3 cursor-pointer">
+                  <Plus className="w-[18px] h-[18px] text-[#54656f]" /> Nova conversa
+                </button>
+                {section !== 'historico' && (
+                  <button role="menuitem" type="button" onClick={closeMenuAnd(() => onChangeSection('historico'))} className="w-full px-5 py-2.5 text-left text-[14.5px] text-[#3b4a54] hover:bg-[#f5f6f6] flex items-center gap-3 cursor-pointer">
+                    <History className="w-[18px] h-[18px] text-[#54656f]" /> Histórico de atendimentos
+                  </button>
+                )}
+                {onRefresh && (
+                  <button role="menuitem" type="button" onClick={closeMenuAnd(onRefresh)} className="w-full px-5 py-2.5 text-left text-[14.5px] text-[#3b4a54] hover:bg-[#f5f6f6] flex items-center gap-3 cursor-pointer">
+                    <RefreshCw className="w-[18px] h-[18px] text-[#54656f]" /> Atualizar lista
+                  </button>
+                )}
+                <button role="menuitem" type="button" onClick={closeMenuAnd(onOpenSettings)} className="w-full px-5 py-2.5 text-left text-[14.5px] text-[#3b4a54] hover:bg-[#f5f6f6] flex items-center gap-3 cursor-pointer">
+                  <Settings className="w-[18px] h-[18px] text-[#54656f]" /> Conexão do WhatsApp
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Busca em pílula */}
+      <div className="px-3 lg:px-4 pb-2 shrink-0">
+        <div className="relative flex items-center">
+          <Search className="w-[18px] h-[18px] absolute left-3.5 text-[#54656f] pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar conversas ou contatos..."
-            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-emerald-500 transition-all shadow-2xs"
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            className="w-full h-10 pl-11 pr-9 text-[15px] bg-[#f0f2f5] text-[#111b21] placeholder:text-[#667781] rounded-full lg:rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#00a884]/40"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-2.5 w-6 h-6 rounded-full flex items-center justify-center text-[#54656f] hover:bg-[#e9edef] cursor-pointer"
+              aria-label="Limpar pesquisa"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Tabs — ORDEM OBRIGATÓRIA: Em Atendimento > Em Fila > Contatos > Histórico */}
-      <div className="flex items-center border-b border-slate-200 px-3 pt-2 bg-slate-50/30 overflow-x-auto shrink-0">
-        <button
-          onClick={() => {
-            setSearch('');
-            onChangeTab('em_atendimento');
-          }}
-          className={`pb-2.5 px-2.5 text-xs font-semibold border-b-2 cursor-pointer transition-colors shrink-0 flex items-center gap-1 ${
-            activeTab === 'em_atendimento'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <span>Em Atendimento</span>
-          {emAtendimentoCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">
-              {emAtendimentoCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => {
-            setSearch('');
-            onChangeTab('em_fila');
-          }}
-          className={`pb-2.5 px-2.5 text-xs font-semibold border-b-2 cursor-pointer transition-colors shrink-0 flex items-center gap-1 ${
-            activeTab === 'em_fila'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <span>Em Fila</span>
-          {emFilaCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 text-[10px] font-bold">
-              {emFilaCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => {
-            setSearch('');
-            onChangeTab('contatos');
-          }}
-          className={`pb-2.5 px-2.5 text-xs font-semibold border-b-2 cursor-pointer transition-colors shrink-0 ${
-            activeTab === 'contatos'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Contatos
-        </button>
-
-        <button
-          onClick={() => {
-            setSearch('');
-            onChangeTab('historico');
-          }}
-          className={`pb-2.5 px-2.5 text-xs font-semibold border-b-2 cursor-pointer transition-colors shrink-0 ${
-            activeTab === 'historico'
-              ? 'border-emerald-600 text-emerald-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Histórico
-        </button>
-      </div>
-
-      {/* Sub-Header: Controle de Visualização (Meus, Todos, Por Atendente) na aba Em Atendimento */}
-      {activeTab === 'em_atendimento' && (
-        <div className="px-3 py-2 bg-slate-50/70 border-b border-slate-200/80 flex flex-col gap-1.5 shrink-0 relative">
-          <div className="flex items-center gap-1 bg-slate-200/60 p-0.5 rounded-xl text-[11px] font-medium">
+      {/* Filtros em chips — como "Tudo / Não lidas / Grupos" do WhatsApp */}
+      {(section === 'conversas' || section === 'fila') && (
+        <div className="px-3 lg:px-4 pb-2 shrink-0 relative">
+          <div className="flex items-center gap-2 overflow-x-auto scroll-x-touch pb-0.5">
+            {section === 'conversas' && (
+              <>
+                <button
+                  type="button"
+                  className={chipClass(filterMode === 'mine')}
+                  onClick={() => {
+                    setFilterMode('mine');
+                    setSelectedAttendantId('');
+                    setAttendantDropdownOpen(false);
+                  }}
+                  title="Só as conversas que estão com você"
+                >
+                  Meus <span className="opacity-70">{mineConvs.length}</span>
+                </button>
+                <button
+                  type="button"
+                  className={chipClass(filterMode === 'all')}
+                  onClick={() => {
+                    setFilterMode('all');
+                    setSelectedAttendantId('');
+                    setAttendantDropdownOpen(false);
+                  }}
+                  title="Todas as conversas em atendimento na clínica"
+                >
+                  Todos <span className="opacity-70">{allEmAtendimentoConvs.length}</span>
+                </button>
+                <button
+                  type="button"
+                  className={chipClass(filterMode === 'attendant')}
+                  onClick={() => setAttendantDropdownOpen((prev) => !prev)}
+                  title="Ver as conversas de um atendente"
+                  aria-haspopup="menu"
+                  aria-expanded={attendantDropdownOpen}
+                >
+                  <span className="truncate max-w-[9rem]">
+                    {filterMode === 'attendant' && selectedAttendant
+                      ? selectedAttendant.whatsapp_display_name || selectedAttendant.name
+                      : 'Por atendente'}
+                  </span>
+                  {filterMode === 'attendant' && <span className="opacity-70">{attendantConvs.length}</span>}
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                </button>
+              </>
+            )}
             <button
               type="button"
-              onClick={() => {
-                setFilterMode('mine');
-                setSelectedAttendantId('');
-                setAttendantDropdownOpen(false);
-              }}
-              className={`flex-1 py-1 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1 cursor-pointer ${
-                filterMode === 'mine'
-                  ? 'bg-white text-slate-800 font-bold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-              }`}
-              title="Exibir apenas os meus atendimentos"
+              className={chipClass(unreadOnly)}
+              onClick={() => setUnreadOnly((v) => !v)}
+              aria-pressed={unreadOnly}
             >
-              <span>Meus</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                  filterMode === 'mine' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-300/60 text-slate-600'
-                }`}
-              >
-                {mineConvs.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setFilterMode('all');
-                setSelectedAttendantId('');
-                setAttendantDropdownOpen(false);
-              }}
-              className={`flex-1 py-1 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1 cursor-pointer ${
-                filterMode === 'all'
-                  ? 'bg-white text-slate-800 font-bold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-              }`}
-              title="Exibir todos os atendimentos da clínica (supervisão)"
-            >
-              <span>Todos</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                  filterMode === 'all' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-300/60 text-slate-600'
-                }`}
-              >
-                {allEmAtendimentoConvs.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAttendantDropdownOpen((prev) => !prev)}
-              className={`flex-1 py-1 px-2 rounded-lg transition-all text-center flex items-center justify-center gap-1 cursor-pointer truncate ${
-                filterMode === 'attendant'
-                  ? 'bg-white text-slate-800 font-bold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
-              }`}
-              title="Filtrar por atendente específico"
-            >
-              <span className="truncate">
-                {filterMode === 'attendant' && selectedAttendant
-                  ? selectedAttendant.whatsapp_display_name || selectedAttendant.name
-                  : 'Por Atendente'}
-              </span>
-              {filterMode === 'attendant' && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 shrink-0">
-                  {attendantConvs.length}
-                </span>
-              )}
+              Não lidas
             </button>
           </div>
 
-          {/* Popover Estilizado de Seleção de Atendente */}
-          {attendantDropdownOpen && (
+          {/* Escolher atendente */}
+          {attendantDropdownOpen && section === 'conversas' && (
             <>
-              {/* Backdrop para fechar ao clicar fora */}
+              <div className="fixed inset-0 z-20" onClick={() => setAttendantDropdownOpen(false)} />
               <div
-                className="fixed inset-0 z-20"
-                onClick={() => setAttendantDropdownOpen(false)}
-              />
-
-              <div className="absolute top-full left-3 right-3 mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl z-30 p-2 text-xs animate-in fade-in zoom-in-95 duration-150">
-                <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-100 mb-1">
-                  <span className="font-bold text-slate-700 text-[11px] uppercase tracking-wider">
-                    Filtrar por Atendente
-                  </span>
+                role="menu"
+                className="absolute top-full left-3 right-3 lg:left-4 lg:right-auto lg:w-72 mt-1 bg-white rounded-xl shadow-[0_4px_20px_rgba(11,20,26,0.18)] z-30 py-2 animate-in fade-in zoom-in-95 duration-100"
+              >
+                <div className="flex items-center justify-between px-4 pb-2 mb-1 border-b border-[#e9edef]">
+                  <span className="text-[13px] font-medium text-[#008069]">Ver conversas de</span>
                   {selectedAttendantId && (
                     <button
                       type="button"
@@ -419,61 +453,41 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
                         setFilterMode('all');
                         setAttendantDropdownOpen(false);
                       }}
-                      className="text-[10px] text-emerald-600 hover:text-emerald-700 font-bold cursor-pointer"
+                      className="text-[12px] text-[#54656f] hover:text-[#111b21] cursor-pointer"
                     >
-                      Limpar filtro
+                      Limpar
                     </button>
                   )}
                 </div>
-
-                <div className="max-h-60 overflow-y-auto space-y-1">
+                <div className="max-h-64 overflow-y-auto">
                   {eligibleStaff.length === 0 ? (
-                    <div className="p-3 text-center text-slate-400 text-xs">
-                      Nenhum atendente disponível
-                    </div>
+                    <div className="px-4 py-3 text-center text-[#667781] text-sm">Nenhum atendente disponível</div>
                   ) : (
                     eligibleStaff.map((s) => {
                       const count = attendantCounts[s.id] || 0;
                       const isSelected = filterMode === 'attendant' && selectedAttendantId === s.id;
-                      const initial = (s.whatsapp_display_name || s.name || '?')[0].toUpperCase();
-
                       return (
                         <button
                           key={s.id}
                           type="button"
+                          role="menuitem"
                           onClick={() => {
                             setSelectedAttendantId(s.id);
                             setFilterMode('attendant');
                             setAttendantDropdownOpen(false);
                           }}
-                          className={`w-full p-2 rounded-xl flex items-center justify-between gap-2.5 transition-all text-left cursor-pointer ${
-                            isSelected
-                              ? 'bg-emerald-50 text-emerald-900 border border-emerald-200'
-                              : 'hover:bg-slate-50 text-slate-700'
+                          className={`w-full px-4 py-2 flex items-center justify-between gap-3 text-left cursor-pointer ${
+                            isSelected ? 'bg-[#f0f2f5]' : 'hover:bg-[#f5f6f6]'
                           }`}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs shrink-0 border border-emerald-200">
-                              {initial}
-                            </div>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <WhatsAppAvatar name={s.whatsapp_display_name || s.name} size={36} />
                             <div className="min-w-0">
-                              <p className="font-semibold text-xs truncate">
-                                {s.whatsapp_display_name || s.name}
-                              </p>
-                              <p className="text-[10px] text-slate-400 truncate">
-                                {getRoleLabel(s.role)}
-                              </p>
+                              <p className="text-[15px] text-[#111b21] truncate">{s.whatsapp_display_name || s.name}</p>
+                              <p className="text-[12px] text-[#667781] truncate">{getRoleLabel(s.role)}</p>
                             </div>
                           </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                              count > 0
-                                ? 'bg-slate-200 text-slate-700'
-                                : 'bg-slate-100 text-slate-400'
-                            }`}
-                          >
-                            {count}
-                          </span>
+                          <span className="text-[12px] text-[#667781] shrink-0">{count}</span>
                         </button>
                       );
                     })
@@ -485,60 +499,68 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
         </div>
       )}
 
-      {/* List Container */}
-      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
+      {/* Lista */}
+      <div className="flex-1 min-h-0 overflow-y-auto">
         {loading ? (
-          <div className="p-8 text-center text-xs text-slate-400">Carregando conversas...</div>
+          <div className="flex flex-col">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 px-3 lg:px-4 h-[72px] animate-pulse">
+                <div className="w-[49px] h-[49px] rounded-full bg-[#f0f2f5] shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 w-2/5 rounded bg-[#f0f2f5]" />
+                  <div className="h-3 w-3/4 rounded bg-[#f0f2f5]" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : activeTab === 'contatos' ? (
-          // ABA DE CONTATOS
           filteredContacts.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-400">Nenhum contato encontrado.</div>
+            <div className="px-8 py-16 text-center">
+              <Users className="w-10 h-10 mx-auto text-[#c4ccd1] mb-3" />
+              <p className="text-sm text-[#667781]">Nenhum contato encontrado.</p>
+            </div>
           ) : (
             filteredContacts.map((ctc) => {
               const relation = contactRelations[ctc.id];
               const displayName = getContactDisplayNameForList(ctc, relation);
-              const initial = displayName.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase() || 'C';
               const searchMatch = getContactSearchMatch(ctc, search, relation);
+              const tags = getContactTags(ctc, relation);
               return (
-              <div
-                key={ctc.id}
-                onClick={() => onSelectContact(ctc)}
-                className="p-3.5 hover:bg-slate-50/90 active:bg-slate-100 transition-all cursor-pointer flex items-center justify-between gap-3 group"
-                title="Clique para abrir ou iniciar atendimento com este contato"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm overflow-hidden border border-slate-200 shrink-0">
-                    {ctc.profile_pic_url ? (
-                      <img src={ctc.profile_pic_url} alt={displayName} className="w-full h-full object-cover" />
-                    ) : (
-                      <span>{initial}</span>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <p className="text-xs font-semibold text-slate-800 truncate">{displayName}</p>
-                      {getContactTags(ctc, relation).map((tag) => (
+                <button
+                  key={ctc.id}
+                  type="button"
+                  onClick={() => onSelectContact(ctc)}
+                  className="w-full flex items-center gap-3 pl-3 lg:pl-4 text-left hover:bg-[#f5f6f6] active:bg-[#f0f2f5] transition-colors cursor-pointer"
+                  title="Abrir conversa com este contato"
+                >
+                  <WhatsAppAvatar
+                    photoUrl={ctc.profile_pic_url}
+                    name={displayName}
+                    isGroup={isWhatsAppGroup(ctc.whatsapp_number)}
+                  />
+                  <div className="flex-1 min-w-0 py-3 pr-3 lg:pr-4 border-b border-[#e9edef]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="text-[16px] text-[#111b21] truncate">{displayName}</p>
+                      {tags.map((tag) => (
                         <span
                           key={tag.label}
-                          className={`px-1.5 py-0.2 rounded-full text-[9px] font-bold shrink-0 ${
+                          className={`shrink-0 px-1.5 py-px rounded text-[11px] font-medium ${
                             tag.variant === 'group'
-                              ? 'bg-purple-100 text-purple-800'
+                              ? 'bg-purple-50 text-purple-700'
                               : tag.variant === 'patient'
-                              ? 'bg-emerald-100 text-emerald-800'
+                              ? 'bg-[#e7fce3] text-[#008069]'
                               : tag.variant === 'guardian'
-                              ? 'bg-blue-100 text-blue-800'
-                              : 'bg-amber-100 text-amber-800'
+                              ? 'bg-blue-50 text-blue-700'
+                              : 'bg-amber-50 text-amber-700'
                           }`}
                         >
                           {tag.label}
                         </span>
                       ))}
                     </div>
-                    <p className="text-[11px] text-slate-400 font-mono truncate">
-                      {formatPhoneDisplay(ctc.whatsapp_number)}
-                    </p>
+                    <p className="text-[14px] text-[#667781] truncate">{formatPhoneDisplay(ctc.whatsapp_number)}</p>
                     {relation?.isGuardianPhone && relation.patientNames.length > 0 && (
-                      <p className="text-[10px] text-slate-400 truncate">
+                      <p className="text-[12px] text-[#667781] truncate">
                         Responsável por:{' '}
                         {relation.patientNames.map((name, idx) => (
                           <React.Fragment key={name}>
@@ -546,7 +568,7 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
                             <span
                               className={
                                 searchMatch?.via === 'patientName' && searchMatch.matchedName === name
-                                  ? 'font-bold text-amber-700 bg-amber-100 px-0.5 rounded'
+                                  ? 'font-semibold text-amber-700 bg-amber-100 px-0.5 rounded'
                                   : undefined
                               }
                             >
@@ -557,130 +579,120 @@ export const WhatsAppSidebar: React.FC<WhatsAppSidebarProps> = ({
                       </p>
                     )}
                     {searchMatch && (
-                      <p className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-1 flex items-center gap-1 w-fit">
-                        <Search className="w-2.5 h-2.5 shrink-0" />
-                        <span>
-                          Encontrado por paciente relacionado: <strong>{searchMatch.matchedName}</strong>
+                      <p className="text-[12px] text-amber-700 mt-0.5 flex items-center gap-1">
+                        <Search className="w-3 h-3 shrink-0" />
+                        <span className="truncate">
+                          Encontrado pelo paciente <strong className="font-semibold">{searchMatch.matchedName}</strong>
                         </span>
                       </p>
                     )}
                   </div>
-                </div>
-
-                <div className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 text-emerald-600 bg-emerald-50 rounded-lg shrink-0">
-                  <MessageSquare className="w-3.5 h-3.5" />
-                </div>
-              </div>
+                </button>
               );
             })
           )
-        ) : // ABA DE CONVERSAS (Em Atendimento, Em Fila, Histórico)
-        listToDisplay.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-400">
-            {activeTab === 'em_atendimento'
-              ? filterMode === 'mine'
-                ? 'Você não possui conversas em atendimento no momento.'
-                : filterMode === 'attendant'
-                ? 'Nenhuma conversa com o atendente selecionado.'
-                : 'Nenhuma conversa em atendimento no momento.'
-              : activeTab === 'em_fila'
-              ? 'A fila de espera está vazia.'
-              : activeTab === 'historico'
-              ? 'Nenhuma conversa no histórico.'
-              : 'Nenhuma conversa encontrada.'}
+        ) : listToDisplay.length === 0 ? (
+          <div className="px-8 py-16 text-center">
+            {activeTab === 'em_fila' ? (
+              <Inbox className="w-10 h-10 mx-auto text-[#c4ccd1] mb-3" />
+            ) : activeTab === 'historico' ? (
+              <History className="w-10 h-10 mx-auto text-[#c4ccd1] mb-3" />
+            ) : (
+              <MessageSquare className="w-10 h-10 mx-auto text-[#c4ccd1] mb-3" />
+            )}
+            <p className="text-sm text-[#667781]">{emptyText}</p>
+            {(unreadOnly || search) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUnreadOnly(false);
+                  setSearch('');
+                }}
+                className="mt-3 text-sm font-medium text-[#008069] hover:underline cursor-pointer"
+              >
+                Limpar filtros
+              </button>
+            )}
           </div>
         ) : (
           listToDisplay.map((conv) => {
             const isSelected = conv.id === selectedConversationId;
             const ctc = conv.contact;
+            const isGroup = isWhatsAppGroup(ctc?.whatsapp_number);
+            const unread = conv.unread_count || 0;
+            const status = getStatusLabel(conv.status);
+            const showAttendant =
+              Boolean(conv.assigned_to) &&
+              (activeTab !== 'em_atendimento' || filterMode !== 'mine' || conv.assigned_to !== currentUserId);
+            const attendantName = conv.assigned_to
+              ? conv.assigned_to === currentUserId
+                ? 'Você'
+                : resolveAttendantDisplayName(
+                    conv.assigned_user || staffMembers.find((s) => s.id === conv.assigned_to)
+                  )
+              : '';
+            const notRegistered = !isGroup && !ctc?.patient && !ctc?.patient_id;
+            const hasMeta = Boolean(status) || isGroup || notRegistered || showAttendant;
 
             return (
-              <div
+              <button
                 key={conv.id}
+                type="button"
                 onClick={() => onSelectConversation(conv)}
-                className={`p-3 sm:p-3.5 transition-colors cursor-pointer flex items-start gap-3 border-l-4 ${
-                  isSelected
-                    ? 'bg-emerald-50/70 border-emerald-600'
-                    : 'hover:bg-slate-50/80 border-transparent'
+                aria-current={isSelected ? 'true' : undefined}
+                className={`w-full flex items-center gap-3 pl-3 lg:pl-4 text-left transition-colors cursor-pointer ${
+                  isSelected ? 'bg-[#f0f2f5]' : 'hover:bg-[#f5f6f6] active:bg-[#f0f2f5]'
                 }`}
               >
-                {/* Avatar */}
-                <div className="relative shrink-0 mt-0.5">
-                  <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm overflow-hidden border border-slate-200 shadow-2xs">
-                    {ctc?.profile_pic_url ? (
-                      <img src={ctc.profile_pic_url} alt={getContactDisplayName(ctc)} className="w-full h-full object-cover" />
-                    ) : (
-                      <span>{getContactInitial(ctc)}</span>
-                    )}
-                  </div>
-                  <div
-                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white ${
-                      conv.status === 'em_atendimento'
-                        ? 'bg-emerald-500'
-                        : conv.status === 'na_fila'
-                        ? 'bg-amber-500'
-                        : 'bg-slate-400'
-                    }`}
-                  />
-                </div>
+                <WhatsAppAvatar photoUrl={ctc?.profile_pic_url} name={getContactDisplayName(ctc)} isGroup={isGroup} />
 
-                {/* Info & Snippet */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-0.5">
-                    <h4 className="text-xs font-bold text-slate-800 truncate">{getContactDisplayName(ctc)}</h4>
-                    <span className="text-[10px] text-slate-400 whitespace-nowrap ml-2 font-mono">
+                <div className="flex-1 min-w-0 py-3 pr-3 lg:pr-4 border-b border-[#e9edef]">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h4 className="text-[16px] text-[#111b21] truncate">{getContactDisplayName(ctc)}</h4>
+                    <span
+                      className={`text-[12px] whitespace-nowrap shrink-0 ${
+                        unread > 0 ? 'text-[#1fa855] font-medium' : 'text-[#667781]'
+                      }`}
+                    >
                       {formatMessageTime(conv.last_message_at || conv.created_at)}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <p className="text-[11px] text-slate-500 truncate">
+                  <div className="flex items-center justify-between gap-2 mt-0.5">
+                    <p className="text-[14px] text-[#667781] truncate flex items-center gap-1 min-w-0">
                       {conv.last_message_from_me && (
-                        <span className="text-slate-400 font-medium">Você: </span>
+                        <CheckCheck className="w-4 h-4 shrink-0 text-[#8696a0]" aria-label="Enviada por você" />
                       )}
-                      {conv.last_message_content || 'Nenhuma mensagem recente'}
+                      <span className="truncate">{conv.last_message_content || 'Nenhuma mensagem ainda'}</span>
                     </p>
-                    {conv.unread_count > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-emerald-600 text-white text-[10px] font-bold shrink-0">
-                        {conv.unread_count}
+                    {unread > 0 && (
+                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#25d366] text-white text-[12px] font-semibold flex items-center justify-center shrink-0">
+                        {unread > 99 ? '99+' : unread}
                       </span>
                     )}
                   </div>
 
-                  {/* Status & Atendente Responsável */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {getStatusBadge(conv.status)}
-                    {isWhatsAppGroup(ctc?.whatsapp_number) ? (
-                      <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/60">
-                        Grupo
-                      </span>
-                    ) : !ctc?.patient && !ctc?.patient_id ? (
-                      <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
-                        Não cadastrado
-                      </span>
-                    ) : null}
-
-                    {/* Atendente responsável exibido discretamente no modo Todos ou Por Atendente ou quando atribuído a outro */}
-                    {conv.assigned_to &&
-                      (filterMode === 'all' ||
-                        filterMode === 'attendant' ||
-                        conv.assigned_to !== currentUserId) && (
-                        <span className="text-[10px] text-slate-500 font-medium flex items-center gap-1 bg-slate-100/90 border border-slate-200/80 px-1.5 py-0.5 rounded truncate max-w-[190px]">
-                          <UserCheck className="w-3 h-3 text-slate-400 shrink-0" />
-                          <span className="truncate">
-                            Atendente:{' '}
-                            {conv.assigned_to === currentUserId
-                              ? 'Você'
-                              : resolveAttendantDisplayName(
-                                  conv.assigned_user ||
-                                    staffMembers.find((s) => s.id === conv.assigned_to)
-                                )}
-                          </span>
+                  {/* Informações do atendimento (o que o WhatsApp não tem), discretas */}
+                  {hasMeta && (
+                    <div className="flex items-center gap-x-2 gap-y-0.5 mt-1 flex-wrap text-[12px] text-[#667781]">
+                      {status && (
+                        <span className="flex items-center gap-1">
+                          <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
+                          {status.label}
                         </span>
                       )}
-                  </div>
+                      {isGroup && <span className="text-purple-700">Grupo</span>}
+                      {notRegistered && <span className="text-amber-700">Não cadastrado</span>}
+                      {showAttendant && (
+                        <span className="flex items-center gap-1 truncate max-w-[200px]">
+                          <User className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{attendantName}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
+              </button>
             );
           })
         )}
