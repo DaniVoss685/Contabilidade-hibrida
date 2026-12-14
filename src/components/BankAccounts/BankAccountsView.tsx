@@ -22,6 +22,8 @@ import { BankAccount } from '../../types';
 import { formatCurrency } from '../../lib/masks';
 import { db } from '../../lib/db';
 import { useToast, CurrencyInput, CustomSelect, ConfirmDialog } from '../UI';
+import { showsPf } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 
 interface BankAccountsViewProps {
   bankAccounts: BankAccount[];
@@ -33,6 +35,9 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
   onRefreshData,
 }) => {
   const toast = useToast();
+  const businessProfile = useBusinessProfile();
+  // Clínica 100% PJ: some tudo de pessoa física (a menos que já exista conta PF cadastrada — aí continua acessível).
+  const showPf = showsPf(businessProfile) || bankAccounts.some((a) => a.accountType === 'CORRENTE_PF');
 
   const [filterType, setFilterType] = useState<'ALL' | 'CORRENTE_PF' | 'CORRENTE_PJ'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -253,7 +258,9 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
             Contas Bancárias & Segregação Patrimonial
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Gestão operacional de contas correntes com separação estrita entre Pessoa Física (PF) e Pessoa Jurídica (PJ)
+            {showPf
+              ? 'Gestão operacional de contas correntes com separação estrita entre Pessoa Física (PF) e Pessoa Jurídica (PJ)'
+              : 'Gestão operacional das contas correntes e do caixa da empresa'}
           </p>
         </div>
 
@@ -268,6 +275,7 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
       </div>
 
       {/* Principle of Entity Alert Card */}
+      {showPf && (
       <div className="p-4 bg-gradient-to-r from-emerald-50/80 via-teal-50/60 to-blue-50/60 border border-emerald-200/80 rounded-2xl text-xs text-slate-700 flex items-start gap-3.5 shadow-2xs">
         <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
         <div className="space-y-1">
@@ -279,10 +287,12 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
           </p>
         </div>
       </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total PF */}
+        {showPf && (
         <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
           <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
             <span>Saldo Pessoa Física (PF)</span>
@@ -297,6 +307,7 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
             Livro Caixa • Rendimentos e Pró-labore
           </span>
         </div>
+        )}
 
         {/* Total PJ */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
@@ -376,6 +387,7 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
             <span>Pessoa Jurídica (PJ)</span>
           </button>
 
+          {showPf && (
           <button
             type="button"
             onClick={() => setFilterType('CORRENTE_PF')}
@@ -388,6 +400,7 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
             <User className="w-3.5 h-3.5 text-emerald-600" />
             <span>Pessoa Física (PF)</span>
           </button>
+          )}
         </div>
 
         {/* Search Input */}
@@ -652,6 +665,7 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
                     </span>
                   </button>
 
+                  {showPf && (
                   <button
                     type="button"
                     onClick={() => handleSelectAccountType('CORRENTE_PF')}
@@ -666,9 +680,10 @@ export const BankAccountsView: React.FC<BankAccountsViewProps> = ({
                       <span>Conta PF (CPF)</span>
                     </div>
                     <span className="text-[10px] text-slate-500 mt-1 block">
-                      Dentista • Carnê-Leão
+                      Profissional • Carnê-Leão
                     </span>
                   </button>
+                  )}
                 </div>
               </div>
 

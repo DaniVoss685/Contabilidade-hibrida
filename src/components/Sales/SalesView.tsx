@@ -33,6 +33,8 @@ import { TaxOriginPlannerModal } from '../Modals/TaxOriginPlannerModal';
 import { saleHasPaymentMethod, saleMethodsLabel, isSplitSale, getFiscalCoverage } from '../../lib/salePayments';
 import { CustomSelect, ConfirmDialog, useToast, SortableHeader, MobileFilters } from '../UI';
 import { useSortableData } from '../../hooks/useSortableData';
+import { showsPf } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 
 const MONTH_NAMES = [
   '',
@@ -83,6 +85,9 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [isFeeSimulatorOpen, setIsFeeSimulatorOpen] = useState(false);
   const [isOriginPlannerOpen, setIsOriginPlannerOpen] = useState(false);
   const [taxOriginFilter, setTaxOriginFilter] = useState<'ALL' | TaxOrigin>('ALL');
+  // Clínica 100% PJ: o filtro por origem (CPF/CNPJ) some, a menos que ainda existam receitas antigas em CPF.
+  const businessProfile = useBusinessProfile();
+  const showOriginFilter = showsPf(businessProfile) || sales.some((s) => s.taxOrigin === 'CPF');
   const [procedureFilter, setProcedureFilter] = useState<string>('ALL');
   const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>('ALL');
   const [docFilter, setDocFilter] = useState<string>('ALL');
@@ -459,6 +464,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
           }
         >
         {/* Origin Filter Tabs */}
+        {showOriginFilter && (
         <div className="grid grid-cols-3 md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 text-xs shrink-0">
           <button
             onClick={() => setTaxOriginFilter('ALL')}
@@ -491,6 +497,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
             CNPJ ({sales.filter((s) => s.taxOrigin === 'CNPJ').length})
           </button>
         </div>
+        )}
 
         {/* Procedure Filter */}
         <div className="w-full md:w-44 shrink-0">

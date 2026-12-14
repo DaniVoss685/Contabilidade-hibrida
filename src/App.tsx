@@ -18,6 +18,7 @@ import { ChartOfAccountsView } from './components/ChartOfAccounts/ChartOfAccount
 import { TaxesView } from './components/Taxes/TaxesView';
 import { ReportsView } from './components/Reports/ReportsView';
 import { SettingsView } from './components/Settings/SettingsView';
+import { BusinessProfileSetupGate } from './components/Settings/BusinessProfileSetupModal';
 import { FinancialDashboard } from './components/Financial/FinancialDashboard';
 import { FiscalSimulatorView } from './components/Simulator/FiscalSimulatorView';
 import { BankAccountsView } from './components/BankAccounts/BankAccountsView';
@@ -1338,6 +1339,9 @@ function AppContent() {
       {/* Global Toaster Mount */}
       <ToastContainer />
       <PwaUpdateBanner />
+
+      {/* Primeiro acesso de clínica nova: como recebe (PJ / PF+PJ) + área de atuação */}
+      <BusinessProfileSetupGate activeTenantId={activeTenantId} />
     </div>
   );
 }

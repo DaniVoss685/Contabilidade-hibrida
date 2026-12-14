@@ -34,6 +34,8 @@ import { CARNE_LEAO_RULES_2026 } from '../../lib/carneLeaoRules';
 import { selectCarneLeaoScenario, calculateZeroTaxIncomeLimit } from '../../lib/carneLeaoCalculation';
 import { formatCurrency, formatPercent } from '../../lib/masks';
 import { db } from '../../lib/db';
+import { showsPf } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { addMonthsToCompetency, estimateSimplesFromBase, fiscalBaseStatusLabel, formatCompetencyShortName } from '../../lib/fiscalBase';
 import { getLastClosedCompetence } from '../../lib/statusHelper';
 import { useFiscalBase } from '../../hooks/useFiscalBase';
@@ -298,6 +300,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
   ];
 
+  // Clínica 100% PJ: some tudo de pessoa física (CPF, Carnê-Leão). Se ainda houver lançamento em CPF no período
+  // (histórico anterior à mudança), mostramos mesmo assim — nunca escondemos dinheiro real.
+  const businessProfile = useBusinessProfile();
+  const pfVisible =
+    showsPf(businessProfile) ||
+    projection.activeRevenue.cpf > 0 ||
+    projection.activeExpenses.cpfDeductible > 0 ||
+    cpfTaxAmountDisplayed > 0;
+
   const suppliesCount = db.getClinicalInputs().length;
   const proceduresCount = db.getProcedures().length;
 
@@ -394,8 +405,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="text-xs text-slate-400 font-medium">
-            Segregação ativa: <strong className="text-slate-700">CPF (Carnê-Leão)</strong> +{' '}
-            <strong className="text-slate-700">CNPJ (Simples Nacional)</strong>
+            {pfVisible ? (
+              <>
+                Segregação ativa: <strong className="text-slate-700">CPF (Carnê-Leão)</strong> +{' '}
+                <strong className="text-slate-700">CNPJ (Simples Nacional)</strong>
+              </>
+            ) : (
+              <>
+                Operação: <strong className="text-slate-700">CNPJ (Simples Nacional)</strong>
+              </>
+            )}
           </div>
         </div>
 
@@ -416,10 +435,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {formatCurrency(totalRevenue)}
             </div>
             <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-emerald-100/70">
-              <span>
-                CPF: <strong className="text-slate-800 font-mono">{formatCurrency(projection.activeRevenue.cpf)}</strong>
-              </span>
-              <span className="text-emerald-300">•</span>
+              {pfVisible && (
+                <>
+                  <span>
+                    CPF: <strong className="text-slate-800 font-mono">{formatCurrency(projection.activeRevenue.cpf)}</strong>
+                  </span>
+                  <span className="text-emerald-300">•</span>
+                </>
+              )}
               <span>
                 PJ: <strong className="text-slate-800 font-mono">{formatCurrency(projection.activeRevenue.cnpj)}</strong>
               </span>
@@ -441,10 +464,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {formatCurrency(totalExpenses)}
             </div>
             <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-rose-100/70">
-              <span>
-                Pessoa Física: <strong className="text-slate-800 font-mono">{formatCurrency(projection.activeExpenses.cpfDeductible)}</strong>
-              </span>
-              <span className="text-rose-300">•</span>
+              {pfVisible && (
+                <>
+                  <span>
+                    Pessoa Física: <strong className="text-slate-800 font-mono">{formatCurrency(projection.activeExpenses.cpfDeductible)}</strong>
+                  </span>
+                  <span className="text-rose-300">•</span>
+                </>
+              )}
               <span>
                 PJ: <strong className="text-slate-800 font-mono">{formatCurrency(projection.activeExpenses.cnpjOperational)}</strong>
               </span>
@@ -459,17 +486,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Provisão Tributária Estimada
               </span>
               <span className="text-indigo-700 font-bold font-mono text-[11px] bg-white px-2 py-0.5 rounded-full border border-indigo-200/80 shadow-2xs">
-                2 Guias Fiscais
+                {pfVisible ? '2 Guias Fiscais' : '1 Guia Fiscal'}
               </span>
             </div>
             <div className="text-2xl font-black text-slate-900 font-mono tracking-tight tabular-nums">
               {formatCurrency(totalTaxesEstimated)}
             </div>
             <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-indigo-100/70">
-              <span>
-                Carnê-Leão: <strong className="text-slate-800 font-mono">{formatCurrency(cpfTaxAmountDisplayed)}</strong>
-              </span>
-              <span className="text-indigo-300">•</span>
+              {pfVisible && (
+                <>
+                  <span>
+                    Carnê-Leão: <strong className="text-slate-800 font-mono">{formatCurrency(cpfTaxAmountDisplayed)}</strong>
+                  </span>
+                  <span className="text-indigo-300">•</span>
+                </>
+              )}
               <span>
                 DAS PJ:{' '}
                 <strong className="text-slate-800 font-mono" data-testid="provision-das">
@@ -487,8 +518,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* 2. DUAL TAX ANALYTICAL PANELS (CPF vs CNPJ - Progressive Reading) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className={`grid grid-cols-1 gap-6 ${pfVisible ? 'lg:grid-cols-2' : ''}`}>
         {/* PANEL 1: PESSOA FÍSICA (CPF - Carnê-Leão) */}
+        {pfVisible && (
         <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between">
           <div>
             {/* Header */}
@@ -895,6 +927,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
         </div>
+        )}
 
         {/* PANEL 2: PESSOA JURÍDICA (CNPJ - Simples Nacional) */}
         <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between">
@@ -1013,7 +1046,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* CONSOLIDATED TAX COMPARISON BANNER (Finetech light card) */}
+      {/* CONSOLIDATED TAX COMPARISON BANNER (Finetech light card) — só faz sentido com PF + PJ */}
+      {pfVisible && (
       <div className="bg-white p-6 rounded-3xl shadow-xs border border-slate-200/80">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
           <div className="space-y-1 max-w-xl">
@@ -1049,8 +1083,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
-      {hybridSavings && (
+      {pfVisible && hybridSavings && (
         <HybridSavingsCard savings={hybridSavings} monthLabel={dueCompetenceLabel} isProjected={isCpfProjected} />
       )}
 

@@ -20,6 +20,8 @@ import {
   Ban,
 } from 'lucide-react';
 import { db } from '../../lib/db';
+import { defaultTaxOrigin, taxOriginOptionsFor } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import {
   RECURRENCE_INTERVAL_PRESETS,
   getRecurrenceIntervalLabel,
@@ -278,7 +280,10 @@ export const NewExpenseModal: React.FC<NewExpenseModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Entity selector: CPF (PF) / CNPJ (PJ)
-  const [entity, setEntity] = useState<ExpenseEntity>('CPF');
+  const businessProfile = useBusinessProfile();
+  const [entity, setEntity] = useState<ExpenseEntity>(() => defaultTaxOrigin(db.getBusinessProfile()));
+  // Clínica 100% PJ: despesa nova é sempre da pessoa jurídica (a opção PF some; despesa antiga em PF continua editável).
+  const entityChoices = taxOriginOptionsFor(businessProfile, expenseToEdit?.entity);
 
   // 3 Essential Attributes
   const [dedutivelLivroCaixaPf, setDedutivelLivroCaixaPf] =
@@ -400,7 +405,7 @@ export const NewExpenseModal: React.FC<NewExpenseModalProps> = ({
       setAttachmentName('');
       setAttachmentFile(null);
       setNotes('');
-      setEntity('CPF');
+      setEntity(defaultTaxOrigin(db.getBusinessProfile()));
       setDedutivelLivroCaixaPf(defaultCat?.dedutivelLivroCaixaPf || 'SIM');
       setImpactaFatorRPj(defaultCat?.impactaFatorRPj || false);
       setDespesaOperacionalPj(defaultCat?.despesaOperacionalPj || true);
@@ -879,7 +884,8 @@ export const NewExpenseModal: React.FC<NewExpenseModalProps> = ({
             <span className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
               1. Titularidade da Despesa <span className="text-rose-500">*</span>
             </span>
-            <div className="grid grid-cols-2 gap-3">
+            <div className={`grid gap-3 ${entityChoices.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {entityChoices.includes('CPF') && (
               <button
                 type="button"
                 onClick={() => handleEntitySelect('CPF')}
@@ -897,10 +903,11 @@ export const NewExpenseModal: React.FC<NewExpenseModalProps> = ({
                     Pessoa Física (PF)
                   </span>
                   <span className="text-[11px] text-slate-500 leading-snug mt-0.5 block">
-                    CPF do Dentista • Livro Caixa Carnê-Leão
+                    CPF do profissional • Livro Caixa Carnê-Leão
                   </span>
                 </div>
               </button>
+              )}
 
               <button
                 type="button"

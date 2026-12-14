@@ -27,6 +27,8 @@ import { formatCurrency, formatDateBr } from '../../lib/masks';
 import { formatPaymentMethodName, formatPaymentMethodWithInstallments } from '../../lib/paymentMethodFormat';
 import { exportToCsv } from '../../lib/exportUtils';
 import { db } from '../../lib/db';
+import { showsPf } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { hasPermission } from '../../lib/permissions';
 import { getEffectivePayableStatus } from '../../lib/statusHelper';
 import { filterExpenses, summarizeFilteredMoney } from '../../lib/financialFilters';
@@ -78,6 +80,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   const [entityFilter, setEntityFilter] = useState<'ALL' | 'CPF' | 'CNPJ'>(
     initialFilter === 'CPF' ? 'CPF' : initialFilter === 'CNPJ' ? 'CNPJ' : 'ALL'
   );
+  const businessProfile = useBusinessProfile();
+  const showEntityFilter = showsPf(businessProfile) || expenses.some((e) => e.entity === 'CPF');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'RECORRENTE' | 'PARCELADA' | 'UNICA'>(
     initialFilter === 'RECORRENTE' || viewMode === 'recurrent' ? 'RECORRENTE' : 'ALL'
   );
@@ -684,7 +688,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             [entityFilter !== 'ALL', viewMode !== 'recurrent' && typeFilter !== 'ALL', statusFilter !== 'ALL', paymentMethodFilter !== 'ALL'].filter(Boolean).length
           }
         >
-        {/* Entity Filter: PF / PJ only */}
+        {/* Entity Filter: PF / PJ only — some em clínica 100% PJ (sem despesas antigas em CPF) */}
+        {showEntityFilter && (
         <div className="grid grid-cols-3 md:flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs">
           <button
             onClick={() => setEntityFilter('ALL')}
@@ -715,6 +720,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
             <span className="hidden md:inline">Pessoa Jurídica (CNPJ)</span>
           </button>
         </div>
+        )}
 
         {/* Type Filter (when in all expenses) or Active Badge (when in recurrent tab) */}
         {viewMode === 'recurrent' ? (

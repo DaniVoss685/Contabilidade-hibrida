@@ -159,6 +159,28 @@ export function getOperationalGroupName(code: string): string {
   return g ? g.name : `Grupo ${code}`;
 }
 
+/** Textos padrão (odontologia) dos grupos, congelados na carga do módulo. */
+export const DEFAULT_OPERATIONAL_GROUP_TEXT: Record<string, Pick<OperationalGroupDef, 'name' | 'shortName' | 'description'>> =
+  Object.fromEntries(
+    Object.entries(OPERATIONAL_EXPENSE_GROUPS).map(([code, g]) => [
+      code,
+      { name: g.name, shortName: g.shortName, description: g.description },
+    ])
+  );
+
+/**
+ * Ajusta SÓ os textos (nome, nome curto, descrição) dos grupos à área de atuação da clínica ativa.
+ * Código, cor e a marca de custo variável NÃO mudam (o código é a chave de DRE e relatórios).
+ * Sempre parte do padrão odontológico, então chamar com `{}` restaura tudo.
+ */
+export function applyOperationalGroupTextOverrides(
+  overrides: Record<string, Partial<Pick<OperationalGroupDef, 'name' | 'shortName' | 'description'>>>
+): void {
+  for (const code of Object.keys(OPERATIONAL_EXPENSE_GROUPS)) {
+    Object.assign(OPERATIONAL_EXPENSE_GROUPS[code], DEFAULT_OPERATIONAL_GROUP_TEXT[code], overrides[code] || {});
+  }
+}
+
 const RAW_CHART_OF_ACCOUNTS: ExpenseCategory[] = [
   // 01 - PESSOAL
   {

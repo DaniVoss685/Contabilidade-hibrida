@@ -58,6 +58,8 @@ import { CARNE_LEAO_RULES_2026 } from '../../lib/carneLeaoRules';
 import { selectCarneLeaoScenario } from '../../lib/carneLeaoCalculation';
 import { formatCurrency, formatPercent, formatMonthYear, formatMonthYearShort } from '../../lib/masks';
 import { db } from '../../lib/db';
+import { showsPf } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { supabase } from '../../lib/supabaseClient';
 import { getTodayCivilDate } from '../../lib/statusHelper';
 import { PeriodPicker, CurrencyInput, useToast, ConfirmDialog } from '../UI';
@@ -566,6 +568,11 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
 
   const [isSavingBases, setIsSavingBases] = useState<boolean>(false);
 
+  // Clínica 100% PJ: o motor de pessoa física (Carnê-Leão) some, a menos que ainda existam lançamentos antigos em CPF.
+  const businessProfile = useBusinessProfile();
+  const pfVisible =
+    showsPf(businessProfile) || sales.some((s) => s.taxOrigin === 'CPF') || expenses.some((e) => e.entity === 'CPF');
+
   // CPF Calculation (Carnê-Leão) — 100% segregado de PJ/RBT12/FS12
   const ignoredExcessMonths: string[] = db.getPreferences().carneLeaoSettings?.excessIgnoredMonths || [];
   const ignoredExcessKey = ignoredExcessMonths.join(',');
@@ -819,7 +826,7 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <Calculator className="w-5 h-5 text-teal-600" />
-            Motores de Cálculo Tributário (CPF & CNPJ)
+            {pfVisible ? 'Motores de Cálculo Tributário (CPF & CNPJ)' : 'Motor de Cálculo Tributário (CNPJ)'}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Demonstrativos analíticos, apuração oficial e memória de cálculo segundo as normas da Receita Federal
@@ -1331,8 +1338,9 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
       </div>
 
       {/* Grid com CPF à Esquerda, CNPJ à Direita */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className={`grid grid-cols-1 gap-6 ${pfVisible ? 'lg:grid-cols-2' : ''}`}>
         {/* ================= MOTOR TRIBUTÁRIO CPF (CARNÊ-LEÃO) ================= */}
+        {pfVisible && (
         <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-3.5 border-b border-slate-100">
@@ -1474,6 +1482,7 @@ export const TaxesView: React.FC<TaxesViewProps> = ({
             O Carnê-Leão aplica-se estritamente às receitas de pessoa física e não utiliza RBT12 ou FS12.
           </div>
         </div>
+        )}
 
         {/* ================= MOTOR TRIBUTÁRIO CNPJ (SIMPLES NACIONAL COM FATOR R) ================= */}
         <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">

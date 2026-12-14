@@ -949,6 +949,8 @@ export function mapDbPreferencesToApp(db: any): SystemPreferences {
     pricing: db.pricing_settings && typeof db.pricing_settings === 'object' ? db.pricing_settings : undefined,
     carneLeaoSettings:
       db.carne_leao_settings && typeof db.carne_leao_settings === 'object' ? db.carne_leao_settings : undefined,
+    businessProfile:
+      db.business_profile && typeof db.business_profile === 'object' ? db.business_profile : undefined,
   };
 }
 
@@ -967,6 +969,9 @@ export function mapAppPreferencesToDb(app: SystemPreferences, tenantId: string):
     // Só envia a coluna quando houver ajuste salvo: assim nenhuma gravação de preferências depende da
     // migração 20261125120000 até alguém realmente usar a opção.
     ...(app.carneLeaoSettings !== undefined ? { carne_leao_settings: app.carneLeaoSettings } : {}),
+    // Mesma regra: só envia business_profile quando já existe um perfil (clínica nova ou que escolheu), para
+    // clínicas antigas não dependerem da migration 20261214120000.
+    ...(app.businessProfile !== undefined ? { business_profile: app.businessProfile } : {}),
     updated_at: new Date().toISOString(),
   };
 }

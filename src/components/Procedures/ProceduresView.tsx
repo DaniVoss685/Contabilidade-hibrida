@@ -23,6 +23,8 @@ import { safeMargin, formatPercent, safeDivide } from '../../lib/mathUtils';
 import { exportToCsv } from '../../lib/exportUtils';
 import { db } from '../../lib/db';
 import { getPricingAccess } from '../../lib/permissions';
+import { procedureCategoryLabel, procedureCategoryOptions } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { ProcedureModal } from '../Modals/ProcedureModal';
 import { SuppliesView } from '../Supplies/SuppliesView';
 import { CustomSelect, ConfirmDialog, useToast, SortableHeader } from '../UI';
@@ -34,19 +36,6 @@ interface ProceduresViewProps {
   initialOpenNewModal?: boolean;
   onClearAction?: () => void;
 }
-
-const CATEGORY_NAMES: Record<DentalProcedure['category'], string> = {
-  PREVENTIVA: 'Preventiva',
-  DENTISTICA: 'Dentística',
-  ENDODONTIA: 'Endodontia',
-  PERIODONTIA: 'Periodontia',
-  CIRURGIA: 'Cirurgia',
-  PROTESE: 'Prótese',
-  IMPLANTODONTIA: 'Implante',
-  ORTODONTIA: 'Ortodontia',
-  ESTETICA: 'Estética',
-  OUTROS: 'Outros',
-};
 
 export const ProceduresView: React.FC<ProceduresViewProps> = ({
   procedures,
@@ -60,6 +49,22 @@ export const ProceduresView: React.FC<ProceduresViewProps> = ({
   const [activeSubTab, setActiveSubTab] = useState<'procedures' | 'supplies'>('procedures');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  // Categorias seguem a área de atuação da clínica (dentista, dermato, endócrino...). Procedimento antigo com categoria
+  // de outra área continua aparecendo com nome decente e continua filtrável.
+  const businessProfile = useBusinessProfile();
+  const categoryName = (value: string) => procedureCategoryLabel(value, businessProfile, 'short');
+  const categoryFilterOptions = useMemo(() => {
+    const base = procedureCategoryOptions(businessProfile, null, 'short');
+    const seen = new Set(base.map((o) => o.value));
+    const used: string[] = [];
+    procedures.forEach((p) => {
+      const c = String(p.category || '');
+      if (c && !seen.has(c) && !used.includes(c)) used.push(c);
+    });
+    const extra = used.map((c) => ({ value: c, label: procedureCategoryLabel(c, businessProfile, 'short') }));
+    return [{ value: 'ALL', label: 'Todas as Categorias' }, ...base, ...extra];
+  }, [businessProfile, procedures]);
+  const [selectedProfessionalId, setSelectedProfessionalId] = useState<string>('ALL');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   // Colunas avançadas (lucro, custo total, sugerido): só para quem vê custos e só se pedir em "Mais opções".
   const [showAdvancedColumns, setShowAdvancedColumns] = useState(false);
@@ -257,7 +262,7 @@ export const ProceduresView: React.FC<ProceduresViewProps> = ({
       ? [
           'Código',
           'Nome do Procedimento',
-          'Especialidade',
+          'Categoria',
           'Tempo de Cadeira (min)',
           'Custo Hora Dentista',
           'Custo Insumos',
@@ -267,11 +272,11 @@ export const ProceduresView: React.FC<ProceduresViewProps> = ({
           'Margem de Lucro (%)',
           'Lucro Bruto (R$)',
         ]
-      : ['Código', 'Nome do Procedimento', 'Especialidade', 'Duração (min)', 'Preço de Tabela'];
+      : ['Código', 'Nome do Procedimento', 'Categoria', 'Duração (min)', 'Preço de Tabela'];
 
     const rows = filteredProcedures.map((p) => {
       if (!canViewCosts) {
-        return [p.code, p.name, CATEGORY_NAMES[p.category] || p.category, p.clinicalDurationMinutes, p.defaultPrice];
+        return [p.code, p.name, categoryName(p.category), p.clinicalDurationMinutes, p.defaultPrice];
       }
       const marginInfo = safeMargin(p.defaultPrice, p.totalDirectCost);
       const marginStr = marginInfo.status === 'OK' ? `${marginInfo.marginPercent}%` : '—';
@@ -280,7 +285,7 @@ export const ProceduresView: React.FC<ProceduresViewProps> = ({
       return [
         p.code,
         p.name,
-        CATEGORY_NAMES[p.category] || p.category,
+        categoryName(p.category),
         p.clinicalDurationMinutes,
         p.costProfessionalTime,
         p.costInputsTotal,
@@ -470,18 +475,7 @@ export const ProceduresView: React.FC<ProceduresViewProps> = ({
 
         <div className="w-full md:w-64">
           <CustomSelect
-            options={[
-              { value: 'ALL', label: 'Todas as Especialidades' },
-              { value: 'DENTISTICA', label: 'Dentística' },
-              { value: 'PREVENTIVA', label: 'Preventiva' },
-              { value: 'ENDODONTIA', label: 'Endodontia' },
-              { value: 'CIRURGIA', label: 'Cirurgia' },
-              { value: 'PROTESE', label: 'Prótese' },
-              { value: 'IMPLANTODONTIA', label: 'Implante' },
-              { value: 'ESTETICA', label: 'Estética' },
-              { value: 'PERIODONTIA', label: 'Periodontia' },
-              { value: 'ORTODONTIA', label: 'Ortodontia' },
-            ]}
+            options={categoryFilterOptions}
             value={selectedCategory}
             onChange={(val) => setSelectedCategory(val)}
           />
@@ -527,7 +521,7 @@ export const ProceduresView: React.FC<ProceduresViewProps> = ({
                       <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         <span className="font-mono text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-bold">{proc.code}</span>
                         <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                          {CATEGORY_NAMES[proc.category] || proc.category}
+                          {categoryName(proc.category)}
                         </span>
                         {proc.isIncomplete && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
@@ -649,7 +643,7 @@ export const ProceduresView: React.FC<ProceduresViewProps> = ({
                   align="left"
                 />
                 <SortableHeader
-                  label="Especialidade"
+                  label="Categoria"
                   sortKey="category"
                   currentSortKey={sortKey}
                   currentDirection={sortDirection}
@@ -778,7 +772,7 @@ export const ProceduresView: React.FC<ProceduresViewProps> = ({
                       {/* Category */}
                       <td className="py-3.5 px-4">
                         <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                          {CATEGORY_NAMES[proc.category] || proc.category}
+                          {categoryName(proc.category)}
                         </span>
                       </td>
 

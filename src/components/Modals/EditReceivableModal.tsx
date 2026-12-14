@@ -11,6 +11,8 @@ import {
   Clock,
 } from 'lucide-react';
 import { db } from '../../lib/db';
+import { defaultTaxOrigin, taxOriginOptionsFor } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { AccountReceivableItem, TaxOrigin, PaymentMethod, InstallmentStatus } from '../../types';
 import { formatCurrency, formatDateBr } from '../../lib/masks';
 import { DatePicker, CurrencyInput, CustomSelect, useToast } from '../UI';
@@ -32,7 +34,10 @@ export const EditReceivableModal: React.FC<EditReceivableModalProps> = ({
 
   const [value, setValue] = useState<number>(item?.value || 0);
   const [dueDate, setDueDate] = useState<string>(item?.dueDate || '');
-  const [taxOrigin, setTaxOrigin] = useState<TaxOrigin>(item?.taxOrigin || 'CPF');
+  const businessProfile = useBusinessProfile();
+  const [taxOrigin, setTaxOrigin] = useState<TaxOrigin>(item?.taxOrigin || defaultTaxOrigin(db.getBusinessProfile()));
+  // Clínica 100% PJ: a opção CPF some (exceto ao editar um recebimento antigo que já está em CPF).
+  const taxOriginChoices = taxOriginOptionsFor(businessProfile, item?.taxOrigin);
   const [status, setStatus] = useState<InstallmentStatus>(item?.status || 'A_VENCER');
   const [paymentDate, setPaymentDate] = useState<string>(
     item?.paymentDate || new Date().toISOString().split('T')[0]
@@ -194,7 +199,8 @@ export const EditReceivableModal: React.FC<EditReceivableModalProps> = ({
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Classificação Tributária
             </label>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className={`grid gap-2.5 ${taxOriginChoices.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {taxOriginChoices.includes('CPF') && (
               <button
                 type="button"
                 onClick={() => setTaxOrigin('CPF')}
@@ -207,6 +213,7 @@ export const EditReceivableModal: React.FC<EditReceivableModalProps> = ({
                 <User className="w-4 h-4 text-emerald-600" />
                 <span>CPF (Carnê-Leão)</span>
               </button>
+              )}
 
               <button
                 type="button"

@@ -31,6 +31,8 @@ import { summarizeReceipts, settlementProfileLabel, receivingModeLabel } from '.
 import { getSaleAllocations, isSplitSale, isCardMethod, buildSplitGroups, orderSplitGroups, getFiscalCoverage } from '../../lib/salePayments';
 import { exportToCsv } from '../../lib/exportUtils';
 import { db } from '../../lib/db';
+import { showsPf } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { getEffectiveReceivableStatus } from '../../lib/statusHelper';
 import { filterReceivables, summarizeFilteredMoney } from '../../lib/financialFilters';
 import { EditReceivableModal } from '../Modals/EditReceivableModal';
@@ -74,6 +76,9 @@ export const ReceivablesView: React.FC<ReceivablesViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [taxOriginFilter, setTaxOriginFilter] = useState<'ALL' | TaxOrigin>('ALL');
+  // Clínica 100% PJ: o filtro por origem (CPF/CNPJ) e a opção de trocar para CPF some, a menos que existam recebimentos antigos em CPF.
+  const businessProfile = useBusinessProfile();
+  const showOriginFilter = showsPf(businessProfile) || items.some((i) => i.taxOrigin === 'CPF');
 
   // Bulk Selection State
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -515,6 +520,7 @@ export const ReceivablesView: React.FC<ReceivablesViewProps> = ({
           }
         >
         {/* Origin Filter */}
+        {showOriginFilter && (
         <div className="grid grid-cols-3 md:flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs shrink-0">
           <button
             onClick={() => setTaxOriginFilter('ALL')}
@@ -543,6 +549,7 @@ export const ReceivablesView: React.FC<ReceivablesViewProps> = ({
             <span className="hidden md:inline">Pessoa Jurídica (CNPJ)</span>
           </button>
         </div>
+        )}
 
         {/* Procedure Filter */}
         <div className="w-full md:w-44 shrink-0">
@@ -1420,7 +1427,7 @@ export const ReceivablesView: React.FC<ReceivablesViewProps> = ({
                       onChange={(val) => setBatchTaxOrigin(val as TaxOrigin | '')}
                       options={[
                         { value: '', label: 'Manter origem original' },
-                        { value: 'CPF', label: 'Pessoa Física (CPF / Carnê-Leão)' },
+                        ...(showOriginFilter ? [{ value: 'CPF', label: 'Pessoa Física (CPF / Carnê-Leão)' }] : []),
                         { value: 'CNPJ', label: 'Pessoa Jurídica (CNPJ / Simples Nacional)' },
                       ]}
                     />

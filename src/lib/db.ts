@@ -78,7 +78,8 @@ import {
   DEMO_CLINICAL_ATTACHMENTS,
   DEMO_BEFORE_AFTER_PAIRS,
 } from './demoClinicalData';
-import { INITIAL_CHART_OF_ACCOUNTS } from './chartOfAccountsData';
+import { INITIAL_CHART_OF_ACCOUNTS, applyOperationalGroupTextOverrides } from './chartOfAccountsData';
+import { applySpecialtyToChart, groupTextOverridesFor, resolveBusinessProfile, type BusinessProfile } from './businessProfile';
 import {
   DEFAULT_TAX_RULES_PF,
   DEFAULT_TAX_RULES_SIMPLES,
@@ -953,8 +954,15 @@ export class DentalFinanceDB {
           console.warn('[Budgets] Erro ao carregar orçamentos do Supabase:', budgetHydrateErr);
         }
         if (res.preferences) {
-          this.preferences = res.preferences;
+          // O perfil do negócio pode existir só aqui (ex.: clínica nova ainda sem linha no banco, ou gravação
+          // que falhou): nunca perder o perfil local só porque o banco ainda não o tem.
+          const localProfile = this.preferences?.businessProfile;
+          this.preferences = {
+            ...res.preferences,
+            ...(res.preferences.businessProfile === undefined && localProfile ? { businessProfile: localProfile } : {}),
+          };
           saveItem(STORAGE_KEYS.SYSTEM_PREFERENCES, this.preferences, tenantId);
+          this.syncChartWithBusinessProfile(tenantId);
         }
         if (res.auditLogs && res.auditLogs.length > 0) {
           this.auditLogs = res.auditLogs;
@@ -1044,6 +1052,7 @@ export class DentalFinanceDB {
         { hideCpf: false, alertFatorR: true, alertDueDates: true, operationalReminders: true },
         tenantId
       );
+      this.syncChartWithBusinessProfile(tenantId);
     } else {
       // REAL CLINIC TENANT — ABSOLUTELY CLEAN, NO MOCKS!
       const clinic = this.registeredClinics.find((c) => c.id === tenantId);
@@ -1117,6 +1126,7 @@ export class DentalFinanceDB {
         { hideCpf: false, alertFatorR: true, alertDueDates: true, operationalReminders: true },
         tenantId
       );
+      this.syncChartWithBusinessProfile(tenantId);
       this.auditLogs = loadItem<AuditLog[]>(STORAGE_KEYS.AUDIT_LOGS, [
         {
           id: `log_${Date.now()}`,
@@ -1833,6 +1843,8 @@ export class DentalFinanceDB {
         alertFatorR: true,
         alertDueDates: true,
         operationalReminders: true,
+        // Clínica nova: perfil pendente → mostra a tela de primeiro acesso (como recebe + especialidade).
+        businessProfile: { receivingMode: 'HYBRID', specialty: 'ODONTOLOGIA', configuredAt: null },
       }, tenantId);
 
       saveItem(STORAGE_KEYS.PATIENTS, [], tenantId);
@@ -2000,6 +2012,7 @@ export class DentalFinanceDB {
       alertFatorR: true,
       alertDueDates: true,
       operationalReminders: true,
+      businessProfile: { receivingMode: 'HYBRID', specialty: 'ODONTOLOGIA', configuredAt: null },
     }, tenantId);
 
     // Operational collections start strictly EMPTY
@@ -2374,6 +2387,43 @@ export class DentalFinanceDB {
       dismissedOnboarding: false,
       ...this.preferences,
     };
+  }
+
+  // ---- Perfil do negócio (como recebe + especialidade) ----
+
+  /** Perfil efetivo da clínica ativa. Sem perfil gravado = Odontologia + Híbrido (comportamento histórico). */
+  public getBusinessProfile(): BusinessProfile {
+    return resolveBusinessProfile(this.getPreferences().businessProfile);
+  }
+
+  /** Ajusta os nomes do plano de contas à especialidade (só nomes padrão; nada fiscal, nada personalizado). */
+  private syncChartWithBusinessProfile(tenantId: string = this.activeTenantId) {
+    // Textos dos grupos (04, 06, 09, 11...) seguem a área; sem perfil = padrão odontológico de sempre.
+    applyOperationalGroupTextOverrides(groupTextOverridesFor(this.preferences?.businessProfile));
+    const next = applySpecialtyToChart(this.categories, this.preferences?.businessProfile);
+    if (next !== this.categories) {
+      this.categories = next;
+      saveItem(STORAGE_KEYS.CATEGORIES, this.categories, tenantId);
+    }
+  }
+
+  /** Salva o perfil escolhido (primeiro acesso ou Configurações). Devolve se chegou ao banco. */
+  public async saveBusinessProfile(
+    input: Pick<BusinessProfile, 'receivingMode' | 'specialty' | 'customSpecialtyLabel'>
+  ): Promise<{ success: boolean; error?: string }> {
+    const profile = resolveBusinessProfile({ ...input, configuredAt: new Date().toISOString() });
+    this.preferences = { ...this.getPreferences(), businessProfile: profile };
+    saveItem(STORAGE_KEYS.SYSTEM_PREFERENCES, this.preferences, this.activeTenantId);
+    this.syncChartWithBusinessProfile();
+    this.log(
+      'ATUALIZACAO_PERFIL_NEGOCIO',
+      'PREFERENCES',
+      'sys',
+      `Perfil do negócio atualizado: recebimento ${profile.receivingMode === 'PJ_ONLY' ? '100% PJ' : 'PF + PJ'}, especialidade ${profile.specialty}.`
+    );
+    this.notify();
+    if (this.isDemoMode || this.activeTenantId === 'tenant_demo') return { success: true };
+    return SupabaseService.savePreferences(this.preferences, this.activeTenantId);
   }
 
   public updatePreferences(updates: Partial<SystemPreferences>): SystemPreferences {

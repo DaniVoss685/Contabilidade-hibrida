@@ -1192,6 +1192,11 @@ export interface SystemPreferences {
   pricing?: PricingSettings; // Parâmetros de precificação (Configurações → Precificação)
   carneLeaoSettings?: CarneLeaoSettings; // Meses desativados no excesso de Livro Caixa
   dismissedOnboarding?: boolean; // Se o checklist de primeiros passos foi fechado manualmente pelo usuário
+  /**
+   * Perfil do negócio: como a clínica recebe (100% PJ ou PF+PJ) e qual a especialidade.
+   * Ausente = Odontologia + Híbrido (comportamento histórico). Persistido em df_system_preferences.business_profile.
+   */
+  businessProfile?: import('../lib/businessProfile').BusinessProfile;
 }
 
 export type NavTab =

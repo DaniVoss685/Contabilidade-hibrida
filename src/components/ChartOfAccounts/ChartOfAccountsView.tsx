@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ExpenseCategory, LivroCaixaPfDedutibilidade } from '../../types';
 import { db } from '../../lib/db';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import {
   OPERATIONAL_EXPENSE_GROUPS,
   getOperationalGroup,
@@ -28,6 +29,7 @@ export const ChartOfAccountsView: React.FC<ChartOfAccountsViewProps> = ({
   categories,
 }) => {
   const toast = useToast();
+  const isDentalChart = useBusinessProfile().specialty === 'ODONTOLOGIA';
   const [searchTerm, setSearchTerm] = useState('');
   const [groupFilter, setGroupFilter] = useState<string>('ALL');
   const [deductibleFilter, setDeductibleFilter] = useState<string>('ALL');
@@ -159,7 +161,7 @@ export const ChartOfAccountsView: React.FC<ChartOfAccountsViewProps> = ({
         <div>
           <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <FolderTree className="w-5 h-5 text-teal-600" />
-            Plano de Contas Odontológico Padronizado
+            {isDentalChart ? 'Plano de Contas Odontológico Padronizado' : 'Plano de Contas Padronizado'}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Estrutura contábil com os 3 atributos tributários independentes por categoria
@@ -604,7 +606,7 @@ export const ChartOfAccountsView: React.FC<ChartOfAccountsViewProps> = ({
               </h3>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed mb-4">
-              Esta ação irá restaurar todos os <strong>16 Grupos Operacionais Padronizados</strong> (Salários e Equipe, Imóveis e Ocupação, Insumos Odontológicos, Laboratório de Prótese, Impostos e Obrigações Fiscais, Investimentos em Ativo Imobilizado, etc.) com suas respectivas categorias e atributos tributários predefinidos.
+              Esta ação irá restaurar todos os <strong>16 Grupos Operacionais Padronizados</strong> (Salários e Equipe, Imóveis e Ocupação, {isDentalChart ? 'Insumos Odontológicos, Laboratório de Prótese' : 'Materiais e Insumos Clínicos, Laboratório e Apoio'}, Impostos e Obrigações Fiscais, Investimentos em Ativo Imobilizado, etc.) com suas respectivas categorias e atributos tributários predefinidos.
             </p>
             <div className="flex items-center justify-end gap-2">
               <button

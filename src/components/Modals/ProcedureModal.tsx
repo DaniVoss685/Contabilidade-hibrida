@@ -19,6 +19,8 @@ import { DentalProcedure, ProcedureInputItem, ClinicalInput, InputUsageUnit } fr
 import { formatCurrency } from '../../lib/masks';
 import { db } from '../../lib/db';
 import { getPricingAccess } from '../../lib/permissions';
+import { defaultProcedureCategory, procedureCategoryOptions } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import {
   BASE_UNITS,
   baseUnitLabel,
@@ -51,32 +53,6 @@ interface ProcedureModalProps {
   onSave: (procData: Omit<DentalProcedure, 'id'>, eligibleProfessionalIds?: string[]) => void;
   initialProcedure?: DentalProcedure | null;
 }
-
-const CATEGORIES: DentalProcedure['category'][] = [
-  'PREVENTIVA',
-  'DENTISTICA',
-  'ENDODONTIA',
-  'PERIODONTIA',
-  'CIRURGIA',
-  'PROTESE',
-  'IMPLANTODONTIA',
-  'ORTODONTIA',
-  'ESTETICA',
-  'OUTROS',
-];
-
-const CATEGORY_LABELS: Record<DentalProcedure['category'], string> = {
-  PREVENTIVA: 'Preventiva / Profilaxia',
-  DENTISTICA: 'Dentística Restauradora',
-  ENDODONTIA: 'Endodontia (Canal)',
-  PERIODONTIA: 'Periodontia',
-  CIRURGIA: 'Cirurgia Oral / Exodontia',
-  PROTESE: 'Prótese Dentária',
-  IMPLANTODONTIA: 'Implantodontia',
-  ORTODONTIA: 'Ortodontia',
-  ESTETICA: 'Estética / Harmonização',
-  OUTROS: 'Outros Procedimentos',
-};
 
 const durationFieldClass =
   'w-16 text-center text-sm font-bold rounded-xl border border-slate-200 px-2 py-2 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all';
@@ -114,7 +90,11 @@ export const ProcedureModal: React.FC<ProcedureModalProps> = ({ isOpen, onClose,
   // Identificação
   const [name, setName] = useState(initialProcedure?.name || '');
   const [code, setCode] = useState(initialProcedure?.code || `PROC-${Math.floor(100 + Math.random() * 900)}`);
-  const [category, setCategory] = useState<DentalProcedure['category']>(initialProcedure?.category || 'DENTISTICA');
+  const businessProfile = useBusinessProfile();
+  // Novo procedimento abre na primeira categoria da área da clínica (odontologia continua em Dentística).
+  const [category, setCategory] = useState<DentalProcedure['category']>(
+    initialProcedure?.category || defaultProcedureCategory(db.getBusinessProfile())
+  );
   const [description, setDescription] = useState(initialProcedure?.description || '');
   const [active] = useState(initialProcedure?.active ?? true);
 
@@ -255,7 +235,7 @@ export const ProcedureModal: React.FC<ProcedureModalProps> = ({ isOpen, onClose,
     }
   };
 
-  const categoryOptions = CATEGORIES.map((cat) => ({ value: cat, label: CATEGORY_LABELS[cat] }));
+  const categoryOptions = procedureCategoryOptions(businessProfile, category, 'long');
 
   const catalogSelectOptions = [
     { value: '', label: '-- Selecione um insumo do catálogo --' },
@@ -326,7 +306,7 @@ export const ProcedureModal: React.FC<ProcedureModalProps> = ({ isOpen, onClose,
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <CustomSelect
-                label="Especialidade"
+                label="Categoria"
                 required
                 options={categoryOptions}
                 value={category}

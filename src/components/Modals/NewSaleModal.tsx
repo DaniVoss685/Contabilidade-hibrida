@@ -16,6 +16,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import { db } from '../../lib/db';
+import { defaultTaxOrigin, showsPf, taxOriginOptionsFor } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import {
   Sale,
   TaxOrigin,
@@ -69,6 +71,19 @@ interface NewSaleModalProps {
   initialBudget?: { id: string; items: import('../../types').BudgetItem[]; total: number } | null;
 }
 
+/**
+ * Conta de recebimento sugerida numa receita nova: a conta principal da clínica; só que em clínica 100% PJ uma
+ * conta de pessoa física nunca é sugerida (cai na primeira conta PJ ativa).
+ */
+function defaultReceivingBankAccountId(): string {
+  const preferred = db.getPreferredBankAccountId();
+  if (showsPf(db.getBusinessProfile())) return preferred;
+  const accounts = db.getBankAccounts();
+  const current = accounts.find((a) => a.id === preferred);
+  if (!current || current.accountType !== 'CORRENTE_PF') return preferred;
+  return accounts.find((a) => a.accountType === 'CORRENTE_PJ' && a.isActive !== false)?.id || preferred;
+}
+
 export const NewSaleModal: React.FC<NewSaleModalProps> = ({
   isOpen,
   onClose,
@@ -82,7 +97,10 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
   const isEditing = Boolean(saleToEdit);
 
   // 1. Mandatory First Field: ORIGEM TRIBUTÁRIA
-  const [taxOrigin, setTaxOrigin] = useState<TaxOrigin>('CPF');
+  // Clínica 100% PJ: a origem nasce em CNPJ e a opção CPF nem aparece. Híbrida/sem perfil: CPF, como sempre foi.
+  const businessProfile = useBusinessProfile();
+  const [taxOrigin, setTaxOrigin] = useState<TaxOrigin>(() => defaultTaxOrigin(db.getBusinessProfile()));
+  const taxOriginChoices = taxOriginOptionsFor(businessProfile, saleToEdit?.taxOrigin);
 
   // Common Fields - clean by default unless initialPatientId is explicitly provided
   const initialPatient = initialPatientId ? patients.find((p) => p.id === initialPatientId) : null;
@@ -121,9 +139,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
 
   // Bank Accounts & Card Fee
   const bankAccounts = db.getBankAccounts();
-  const [bankAccountId, setBankAccountId] = useState<string>(() => {
-    return db.getPreferredBankAccountId();
-  });
+  const [bankAccountId, setBankAccountId] = useState<string>(() => defaultReceivingBankAccountId());
   const [bankAccount2, setBankAccount2] = useState<string>('');
   const [paymentDate2, setPaymentDate2] = useState<string>(new Date().toISOString().split('T')[0]);
   const [cardBrandId, setCardBrandId] = useState<string>('');
@@ -168,7 +184,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
 
   // Clean form reset function
   const resetForm = () => {
-    setTaxOrigin('CPF');
+    setTaxOrigin(defaultTaxOrigin(db.getBusinessProfile()));
     const targetPatient = initialPatientId ? patients.find((p) => p.id === initialPatientId) : null;
     setSelectedPatientId(targetPatient?.id || '');
     setPatientName(targetPatient?.name || '');
@@ -187,7 +203,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
     setInstallmentsCount(1);
     setReceivedNow(bankAccounts.length > 0);
     setReceiptIdentifier('');
-    setBankAccountId(db.getPreferredBankAccountId());
+    setBankAccountId(defaultReceivingBankAccountId());
     setCardBrandId('');
     setBankAccount2('');
     setPaymentDate2(new Date().toISOString().split('T')[0]);
@@ -578,7 +594,12 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
     setIsDirty(true);
   };
 
-  const bankAccountOptions = bankAccounts.map((b) => {
+  // Clínica 100% PJ: contas de pessoa física saem da lista de recebimento (a já escolhida/gravada continua visível).
+  const selectableBankAccounts = showsPf(businessProfile)
+    ? bankAccounts
+    : bankAccounts.filter((b) => b.accountType !== 'CORRENTE_PF' || b.id === bankAccountId || b.id === bankAccount2);
+
+  const bankAccountOptions = selectableBankAccounts.map((b) => {
     const isPj = b.accountType === 'CORRENTE_PJ';
     return {
       value: b.id,
@@ -637,7 +658,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
     }
 
     if (!procedureName.trim()) {
-      toast.warning('Por favor, selecione ou informe o procedimento odontológico.');
+      toast.warning('Por favor, selecione ou informe o procedimento.');
       return;
     }
 
@@ -854,12 +875,14 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
               </span>
             </div>
             <h2 className="text-lg font-black text-slate-900 tracking-tight mt-0.5">
-              {isEditing ? 'Editar Receita Odontológica' : 'Nova Receita Odontológica'}
+              {isEditing ? 'Editar Receita' : 'Nova Receita'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               {isEditing
                 ? 'Atualize os dados do atendimento ou altere a destinação tributária'
-                : 'Lançamento com segregação inteligente entre Carnê-Leão (PF) e Simples Nacional (PJ)'}
+                : showsPf(businessProfile)
+                  ? 'Lançamento com segregação inteligente entre Carnê-Leão (PF) e Simples Nacional (PJ)'
+                  : 'Lançamento da receita na pessoa jurídica (Simples Nacional)'}
             </p>
           </div>
           <button
@@ -878,7 +901,8 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
               <span>1. Origem Tributária da Operação</span>
               <span className="text-rose-500">*</span>
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className={`grid grid-cols-1 gap-3 ${taxOriginChoices.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+              {taxOriginChoices.includes('CPF') && (
               <button
                 type="button"
                 onClick={() => setTaxOrigin('CPF')}
@@ -901,6 +925,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
                   Documento: <strong className="text-emerald-950 font-semibold">Receita Saúde</strong> (Regime de Caixa)
                 </span>
               </button>
+              )}
 
               <button
                 type="button"
@@ -1070,7 +1095,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
             {/* 3. PROCEDIMENTO ODONTOLÓGICO */}
             <div className="flex items-center justify-between mb-3">
               <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                3. Procedimento Odontológico
+                3. Procedimento / Serviço
               </label>
               <button
                 type="button"
@@ -1237,7 +1262,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
 
               <AllocationReceivingFields
                 id="sale-received-now"
-                accounts={bankAccounts}
+                accounts={selectableBankAccounts}
                 accountId={bankAccountId}
                 onAccount={(v) => {
                   setBankAccountId(v);
@@ -1485,7 +1510,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
                 )}
                 <AllocationReceivingFields
                   id="sale-received-now-2"
-                  accounts={bankAccounts}
+                  accounts={selectableBankAccounts}
                   accountId={bankAccount2}
                   onAccount={(v) => {
                     setBankAccount2(v);
@@ -1739,7 +1764,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
       <ConfirmDialog
         isOpen={showConfirmDiscard}
         title="Descartar alterações?"
-        description="Você tem alterações não salvas nesta receita odontológica. Tem certeza de que deseja descartar tudo e sair?"
+        description="Você tem alterações não salvas nesta receita. Tem certeza de que deseja descartar tudo e sair?"
         confirmText="Descartar alterações"
         cancelText="Continuar editando"
         variant="danger"

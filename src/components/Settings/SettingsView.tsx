@@ -39,6 +39,9 @@ import {
 import { formatCnpj, normalizeCnpj } from '../../types/contabilexIntegration';
 import { db } from '../../lib/db';
 import { useToast, CurrencyInput, ConfirmDialog, Switch } from '../UI';
+import { BusinessProfileCard } from './BusinessProfileCard';
+import { getCouncilLabel } from '../../lib/businessProfile';
+import { useBusinessProfile } from '../../hooks/useBusinessProfile';
 import { CardFeesCard } from './CardFeesCard';
 import { PricingSettingsCard } from './PricingSettingsCard';
 import { ProfessionalsRosterCard } from './ProfessionalsRosterCard';
@@ -108,6 +111,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // 3. Preferências & Privacidade com Switches
   const [preferences, setPreferences] = useState<SystemPreferences>(() => db.getPreferences());
+  // Sigla do conselho da área (CRO, CRM, CRP, CRN, CREFITO) para os rótulos do cadastro profissional.
+  const councilLabel = getCouncilLabel(useBusinessProfile());
 
   // Mensagem de feedback temporária
   const [scenarioMessage, setScenarioMessage] = useState<string | null>(null);
@@ -382,7 +387,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {/* Campos 3 e 4: CRO e UF do CRO */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
-                  <label className="block font-semibold text-slate-700 mb-1.5">Número do CRO *</label>
+                  <label className="block font-semibold text-slate-700 mb-1.5">Número do {councilLabel} *</label>
                   <input
                     type="text"
                     value={cro}
@@ -393,7 +398,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1.5">UF do CRO *</label>
+                  <label className="block font-semibold text-slate-700 mb-1.5">UF do {councilLabel} *</label>
                   <input
                     type="text"
                     value={croUf}
@@ -838,6 +843,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
       </form>
+
+      {/* Perfil do negócio: como recebe (100% PJ ou PF + PJ) e área de atuação */}
+      <BusinessProfileCard onSaved={onRefreshData} />
 
       {/* Taxas de Cartão & Maquininha (por bandeira) — largura total, fora do form de perfil */}
       <CardFeesCard resetKey={professional} onSaved={onRefreshData} />
