@@ -45,6 +45,9 @@ import {
   updateProcedureItem,
 } from '../../lib/procedureCosting';
 import { ClinicalInputModal } from './ClinicalInputModal';
+import { FollowupMessageSection, EMPTY_FOLLOWUP_DRAFT, type FollowupDraft } from '../Procedures/FollowupMessageSection';
+import { validateFollowupConfig } from '../../../supabase/functions/_shared/followupRules';
+import { nextFollowupEnabledAt } from '../../lib/followupTemplates';
 import { CurrencyInput, CustomSelect, Slider, useToast, SuccessDialog } from '../UI';
 
 interface ProcedureModalProps {
@@ -122,6 +125,19 @@ export const ProcedureModal: React.FC<ProcedureModalProps> = ({ isOpen, onClose,
 
   // Preço
   const [defaultPrice, setDefaultPrice] = useState<number>(initialProcedure?.defaultPrice || 0);
+
+  // Mensagem de acompanhamento pós-procedimento (opcional; desligada por padrão)
+  const [followup, setFollowup] = useState<FollowupDraft>(() =>
+    initialProcedure?.followupEnabled
+      ? {
+          enabled: true,
+          days: initialProcedure.followupDays ? String(initialProcedure.followupDays) : '',
+          message: initialProcedure.followupMessage || '',
+          templateId: initialProcedure.followupTemplateId || null,
+        }
+      : EMPTY_FOLLOWUP_DRAFT
+  );
+  const [followupErrors, setFollowupErrors] = useState<{ days?: string; message?: string }>({});
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -201,6 +217,14 @@ export const ProcedureModal: React.FC<ProcedureModalProps> = ({ isOpen, onClose,
     const adHocWithoutCost = inputs.some((i) => !isCatalogItem(i) && (!i.unitCost || i.unitCost <= 0));
     const isIncomplete = defaultPrice <= 0 || adHocWithoutCost;
 
+    // Acompanhamento ligado precisa de prazo e mensagem válidos (desligado não exige nada).
+    const followupCheck = validateFollowupConfig({ enabled: followup.enabled, days: Number(followup.days), message: followup.message });
+    setFollowupErrors(followupCheck.errors);
+    if (!followupCheck.valid) {
+      toast.warning('Confira a mensagem de acompanhamento: prazo e texto precisam estar preenchidos.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       onSave({
@@ -227,6 +251,16 @@ export const ProcedureModal: React.FC<ProcedureModalProps> = ({ isOpen, onClose,
         suggestedPrice,
         defaultPrice,
         isIncomplete,
+        followupEnabled: followup.enabled,
+        followupDays: followup.enabled ? Number(followup.days) : null,
+        followupMessage: followup.enabled ? followup.message.trim() : null,
+        followupTemplateId: followup.enabled ? followup.templateId : null,
+        // Renova ao LIGAR: consultas anteriores nunca recebem mensagem retroativa.
+        followupEnabledAt: nextFollowupEnabledAt(
+          { enabled: initialProcedure?.followupEnabled, enabledAt: initialProcedure?.followupEnabledAt },
+          followup.enabled,
+          new Date().toISOString()
+        ),
       }, activeProfessionals.length > 0 ? selectedProfessionalIds : undefined);
       setSavedProcedureName(name.trim());
       setShowSuccess(true);
@@ -778,6 +812,9 @@ export const ProcedureModal: React.FC<ProcedureModalProps> = ({ isOpen, onClose,
               )}
             </div>
           )}
+
+          {/* 6. Mensagem de acompanhamento pós-procedimento (opcional) */}
+          <FollowupMessageSection value={followup} onChange={setFollowup} errors={followupErrors} procedureName={name} />
 
           {/* Footer Actions */}
           <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">

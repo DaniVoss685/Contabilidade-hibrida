@@ -26,6 +26,7 @@ import {
   remindersToCheck as pickRemindersToCheck,
   appointmentAllowsAutoReminder,
 } from "../_shared/reminderRules.ts";
+import { runFollowups } from "../_shared/followupRunner.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -54,19 +55,12 @@ Deno.serve(async (req) => {
       throw new Error(`Erro ao consultar df_wa_reminder_settings: ${setErr.message}`);
     }
 
-    if (!reminderSettings || reminderSettings.length === 0) {
-      console.log("[dental-whatsapp-reminders] Nenhuma clínica com lembretes habilitados encontrada.");
-      return new Response(
-        JSON.stringify({ success: true, message: "Nenhuma configuração ativa", sentCount: 0, logs: [] }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
+    // Sem clínica com lembretes 24h/2h ligados: segue adiante (o acompanhamento pós-procedimento é independente).
     let totalSent = 0;
     let totalSkipped = 0;
     let totalErrors = 0;
 
-    for (const settings of reminderSettings) {
+    for (const settings of reminderSettings || []) {
       const tenantId = (settings.tenant_id || "").replace(/^org_/, "").trim();
       if (!tenantId) continue;
 
@@ -600,7 +594,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    console.log(`[dental-whatsapp-reminders] Concluído: ${totalSent} enviados, ${totalSkipped} duplicados, ${totalErrors} erros.`);
+    // Acompanhamento pós-procedimento (desligado por padrão; ver runFollowups)
+    let followup = { sent: 0, skipped: 0, errors: 0 };
+    try {
+      // Envio manual de UMA consulta (forceAppointmentId) nunca dispara acompanhamento.
+      if (!forceAppointmentId) followup = await runFollowups(adminSupabase, { dryRun, nowMs: Date.now(), logs });
+    } catch (fErr: any) {
+      console.error("[dental-whatsapp-reminders] Falha no acompanhamento (lembretes não são afetados):", fErr);
+    }
+
+    console.log(`[dental-whatsapp-reminders] Concluído: ${totalSent} enviados, ${totalSkipped} duplicados, ${totalErrors} erros. Acompanhamento: ${followup.sent} enviados, ${followup.skipped} já feitos, ${followup.errors} erros.`);
 
     return new Response(
       JSON.stringify({
@@ -609,6 +612,7 @@ Deno.serve(async (req) => {
         sentCount: totalSent,
         skippedCount: totalSkipped,
         errorCount: totalErrors,
+        followup,
         logs,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }

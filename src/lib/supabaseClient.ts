@@ -769,6 +769,11 @@ export function mapDbProcedureToApp(db: any): DentalProcedure {
     defaultPrice: Number(db.default_price || 150),
     active: db.active !== false,
     notes: db.notes || '',
+    followupEnabled: db.followup_enabled === true,
+    followupDays: db.followup_days == null ? null : Number(db.followup_days),
+    followupMessage: db.followup_message || null,
+    followupTemplateId: db.followup_template_id || null,
+    followupEnabledAt: db.followup_enabled_at || null,
   };
 }
 
@@ -800,6 +805,16 @@ export function mapAppProcedureToDb(app: DentalProcedure, tenantId: string): any
     default_price: Number(app.defaultPrice || 150),
     active: app.active !== false,
     notes: app.notes || '',
+    // Só envia as colunas do acompanhamento quando o procedimento carrega esse dado (migration 20261215130000).
+    ...(app.followupEnabled !== undefined
+      ? {
+          followup_enabled: Boolean(app.followupEnabled),
+          followup_days: app.followupEnabled && app.followupDays ? Math.trunc(Number(app.followupDays)) : app.followupDays ?? null,
+          followup_message: app.followupMessage || null,
+          followup_template_id: app.followupTemplateId || null,
+          followup_enabled_at: app.followupEnabledAt || null,
+        }
+      : {}),
   };
 }
 
@@ -952,6 +967,8 @@ export function mapDbPreferencesToApp(db: any): SystemPreferences {
       db.carne_leao_settings && typeof db.carne_leao_settings === 'object' ? db.carne_leao_settings : undefined,
     businessProfile:
       db.business_profile && typeof db.business_profile === 'object' ? db.business_profile : undefined,
+    followupSettings:
+      db.followup_settings && typeof db.followup_settings === 'object' ? db.followup_settings : undefined,
   };
 }
 
@@ -973,6 +990,8 @@ export function mapAppPreferencesToDb(app: SystemPreferences, tenantId: string):
     // Mesma regra: só envia business_profile quando já existe um perfil (clínica nova ou que escolheu), para
     // clínicas antigas não dependerem da migration 20261214120000.
     ...(app.businessProfile !== undefined ? { business_profile: app.businessProfile } : {}),
+    // Chave geral do acompanhamento + modelos da clínica (só quando a clínica já mexeu nisso).
+    ...(app.followupSettings !== undefined ? { followup_settings: app.followupSettings } : {}),
     updated_at: new Date().toISOString(),
   };
 }

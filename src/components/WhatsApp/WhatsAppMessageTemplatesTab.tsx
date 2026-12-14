@@ -13,6 +13,7 @@ import {
 import { DentalWhatsAppService } from '../../services/dentalWhatsAppService';
 import { WhatsAppReminderSettings } from '../../types/whatsapp';
 import { useToast, ConfirmDialog } from '../UI';
+import { FollowupMasterCard } from './FollowupMasterCard';
 
 interface WhatsAppMessageTemplatesTabProps {
   tenantId: string;
@@ -316,6 +317,9 @@ export const WhatsAppMessageTemplatesTab: React.FC<WhatsAppMessageTemplatesTabPr
           </button>
         </div>
       </div>
+
+      {/* Chave geral do acompanhamento pós-procedimento (padrão: desligada) */}
+      <FollowupMasterCard />
 
       {/* CARD 1: CONFIRMAÇÃO DE AGENDAMENTO */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">

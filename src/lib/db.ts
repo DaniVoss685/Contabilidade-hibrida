@@ -80,6 +80,7 @@ import {
 } from './demoClinicalData';
 import { INITIAL_CHART_OF_ACCOUNTS, applyOperationalGroupTextOverrides } from './chartOfAccountsData';
 import { chartCustomizations, mergeChartOfAccounts } from './chartOfAccountsSync';
+import type { FollowupSettings } from './followupTemplates';
 import { setPractitionerRoleLabel } from './permissions';
 import { getProfessionalTerms, applySpecialtyToChart, groupTextOverridesFor, resolveBusinessProfile, type BusinessProfile } from './businessProfile';
 import {
@@ -2438,6 +2439,24 @@ export class DentalFinanceDB {
       'sys',
       `Perfil do negócio atualizado: recebimento ${profile.receivingMode === 'PJ_ONLY' ? '100% PJ' : 'PF + PJ'}, especialidade ${profile.specialty}.`
     );
+    this.notify();
+    if (this.isDemoMode || this.activeTenantId === 'tenant_demo') return { success: true };
+    return SupabaseService.savePreferences(this.preferences, this.activeTenantId);
+  }
+
+  // ---- Mensagens de acompanhamento pós-procedimento (chave geral + modelos da clínica) ----
+
+  /** Configuração atual. Ausente = chave geral DESLIGADA e nenhum modelo próprio (nada é enviado). */
+  public getFollowupSettings(): FollowupSettings {
+    const s = this.getPreferences().followupSettings;
+    return { enabled: s?.enabled === true, enabledAt: s?.enabledAt ?? null, templates: Array.isArray(s?.templates) ? s!.templates : [] };
+  }
+
+  /** Salva a chave geral e/ou os modelos. Devolve se chegou ao servidor (a tela avisa se não). */
+  public async saveFollowupSettings(next: FollowupSettings): Promise<{ success: boolean; error?: string }> {
+    this.preferences = { ...this.getPreferences(), followupSettings: next };
+    saveItem(STORAGE_KEYS.SYSTEM_PREFERENCES, this.preferences, this.activeTenantId);
+    this.log('ATUALIZACAO_ACOMPANHAMENTO', 'PREFERENCES', 'sys', `Mensagens de acompanhamento ${next.enabled ? 'LIGADAS' : 'desligadas'}; ${next.templates.length} modelo(s) próprio(s).`);
     this.notify();
     if (this.isDemoMode || this.activeTenantId === 'tenant_demo') return { success: true };
     return SupabaseService.savePreferences(this.preferences, this.activeTenantId);

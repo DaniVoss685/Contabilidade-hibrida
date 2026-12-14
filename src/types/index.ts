@@ -519,6 +519,14 @@ export interface DentalProcedure {
   active: boolean;
   isIncomplete?: boolean;
   notes?: string;
+
+  // Mensagem de acompanhamento pós-procedimento (padrão: desligada; nada é enviado sem a chave geral da clínica)
+  followupEnabled?: boolean;
+  followupDays?: number | null;
+  followupMessage?: string | null;
+  followupTemplateId?: string | null;
+  /** Quando foi ligado: consultas anteriores nunca recebem mensagem retroativa. */
+  followupEnabledAt?: string | null;
 }
 
 // Classificação fiscal do recebimento — dimensão INDEPENDENTE da forma de
@@ -1197,6 +1205,8 @@ export interface SystemPreferences {
    * Ausente = Odontologia + Híbrido (comportamento histórico). Persistido em df_system_preferences.business_profile.
    */
   businessProfile?: import('../lib/businessProfile').BusinessProfile;
+  /** Mensagens de acompanhamento pós-procedimento: chave geral (padrão desligada) + modelos salvos pela recepção. */
+  followupSettings?: import('../lib/followupTemplates').FollowupSettings;
 }
 
 export type NavTab =
