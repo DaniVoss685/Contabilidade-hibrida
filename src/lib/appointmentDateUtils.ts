@@ -124,10 +124,10 @@ export function sanitizeTemplateText(
   // Proteção contra a palavra "amanhã" avulsa no template quando a consulta é HOJE ou OUTRA DATA
   if (label === 'HOJE') {
     // Se ainda restar "amanhã", substitui por "hoje"
-    sanitized = sanitized.replace(/\bamanh[aã]\b/gi, 'hoje');
+    sanitized = sanitized.replace(/\bamanh[aã](?![A-Za-zÀ-ÿ])/gi, 'hoje');
   } else if (label === 'DATA') {
     // Se a consulta for em outra data (ex: daqui a 3 dias), remove a menção incorreta a "amanhã,"
-    sanitized = sanitized.replace(/\bamanh[aã],?\s*/gi, '');
+    sanitized = sanitized.replace(/\bamanh[aã](?![A-Za-zÀ-ÿ]),?\s*/gi, '');
   }
 
   return sanitized;

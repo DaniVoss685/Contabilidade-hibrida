@@ -13,174 +13,19 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-scheduler-secret",
 };
 
-/**
- * Normaliza números brasileiros de telefone com o 9º dígito
- */
-function normalizeBrazilianNumber(number: string): string {
-  const clean = number.replace(/\D/g, "");
-  if (clean.startsWith("55") && (clean.length === 12 || clean.length === 13)) {
-    const ddd = clean.substring(2, 4);
-    const local = clean.substring(4);
-    if (clean.length === 12) {
-      const first = local[0];
-      if (["6", "7", "8", "9"].includes(first)) {
-        return `55${ddd}9${local}`;
-      }
-    }
-    return clean;
-  }
-  if (!clean.startsWith("55") && (clean.length === 10 || clean.length === 11)) {
-    const ddd = clean.substring(0, 2);
-    const local = clean.substring(2);
-    if (clean.length === 10 && ["6", "7", "8", "9"].includes(local[0])) {
-      return `55${ddd}9${local}`;
-    }
-    return `55${clean}`;
-  }
-  return clean;
-}
-
-/**
- * Formata data YYYY-MM-DD para DD/MM/YYYY
- */
-function formatDateBr(dateStr: string): string {
-  if (!dateStr) return "";
-  const parts = dateStr.split("-");
-  if (parts.length === 3) {
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  }
-  return dateStr;
-}
-
-/**
- * Extrai a data local no formato YYYY-MM-DD considerando o timezone da clínica.
- */
-function getLocalDateString(date: Date, timezone: string = "America/Sao_Paulo"): string {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  return formatter.format(date);
-}
-
-/**
- * Retorna o rótulo canônico de contexto temporal relativo:
- * - 'HOJE' se a consulta for no mesmo dia local
- * - 'AMANHÃ' se a consulta for no dia local imediatamente seguinte
- * - 'DATA' para qualquer outro dia
- */
-function getAppointmentRelativeDayLabel(
-  appointmentDate: string,
-  tenantTimezone: string = "America/Sao_Paulo",
-  now: Date = new Date()
-): "HOJE" | "AMANHÃ" | "DATA" {
-  if (!appointmentDate) return "DATA";
-
-  const todayStr = getLocalDateString(now, tenantTimezone);
-
-  const [curY, curM, curD] = todayStr.split("-").map(Number);
-  const [apptY, apptM, apptD] = appointmentDate.split("-").map(Number);
-
-  if (isNaN(curY) || isNaN(apptY)) return "DATA";
-
-  const curMidnightUtc = Date.UTC(curY, curM - 1, curD);
-  const apptMidnightUtc = Date.UTC(apptY, apptM - 1, apptD);
-
-  const diffDays = Math.round((apptMidnightUtc - curMidnightUtc) / (24 * 60 * 60 * 1000));
-
-  if (diffDays === 0) {
-    return "HOJE";
-  } else if (diffDays === 1) {
-    return "AMANHÃ";
-  } else {
-    return "DATA";
-  }
-}
-
-/**
- * Renderiza o texto semântico correspondente à tag {{quando}}:
- * - 'HOJE' -> "hoje, DD/MM/YYYY"
- * - 'AMANHÃ' -> "amanhã, DD/MM/YYYY"
- * - 'DATA' -> "DD/MM/YYYY"
- */
-function formatAppointmentWhen(
-  appointmentDate: string,
-  tenantTimezone: string = "America/Sao_Paulo",
-  now: Date = new Date()
-): string {
-  const label = getAppointmentRelativeDayLabel(appointmentDate, tenantTimezone, now);
-  const dateFormatted = formatDateBr(appointmentDate);
-
-  if (label === "HOJE") {
-    return `hoje, ${dateFormatted}`;
-  } else if (label === "AMANHÃ") {
-    return `amanhã, ${dateFormatted}`;
-  } else {
-    return dateFormatted;
-  }
-}
-
-/**
- * Previne inconsistências semânticas em templates legados que possuem
- * a palavra "amanhã" codificada de forma estática no texto.
- */
-function sanitizeTemplateText(
-  template: string,
-  appointmentDate: string,
-  tenantTimezone: string = "America/Sao_Paulo",
-  now: Date = new Date()
-): string {
-  if (!template) return "";
-  const label = getAppointmentRelativeDayLabel(appointmentDate, tenantTimezone, now);
-
-  let sanitized = template;
-
-  // Se o template legado usa "marcada para amanhã, *{{data}}*" ou "amanhã, {{data}}"
-  sanitized = sanitized.replace(/para\s+amanh[aã],?\s*(\*?\{\{data\}\}\*?)/gi, "para {{quando}}");
-  sanitized = sanitized.replace(/amanh[aã],?\s*(\*?\{\{data\}\}\*?)/gi, "{{quando}}");
-
-  // Proteção contra a palavra "amanhã" avulsa quando a consulta é HOJE ou OUTRA DATA
-  if (label === "HOJE") {
-    sanitized = sanitized.replace(/\bamanh[aã]\b/gi, "hoje");
-  } else if (label === "DATA") {
-    sanitized = sanitized.replace(/\bamanh[aã],?\s*/gi, "");
-  }
-
-  return sanitized;
-}
-
-/**
- * Preenche variáveis no template da mensagem com tratamento temporal rigoroso
- */
-function renderTemplate(
-  template: string,
-  variables: {
-    paciente: string;
-    appointmentDate: string;
-    data: string;
-    hora: string;
-    profissional: string;
-    procedimento: string;
-    clinica: string;
-  },
-  tenantTimezone: string = "America/Sao_Paulo",
-  now: Date = new Date()
-): string {
-  const sanitized = sanitizeTemplateText(template, variables.appointmentDate, tenantTimezone, now);
-  const quandoText = formatAppointmentWhen(variables.appointmentDate, tenantTimezone, now);
-  const dataText = variables.data || formatDateBr(variables.appointmentDate);
-
-  return sanitized
-    .replace(/\{\{paciente\}\}/gi, variables.paciente || "Paciente")
-    .replace(/\{\{quando\}\}/gi, quandoText)
-    .replace(/\{\{data\}\}/gi, dataText)
-    .replace(/\{\{hora\}\}/gi, variables.hora || "")
-    .replace(/\{\{profissional\}\}/gi, variables.profissional || "")
-    .replace(/\{\{procedimento\}\}/gi, variables.procedimento || "Consulta")
-    .replace(/\{\{clinica\}\}/gi, variables.clinica || "");
-}
+import {
+  ELIGIBLE_STATUSES,
+  DEFAULT_REMINDER_TEMPLATE,
+  normalizeBrazilianNumber,
+  formatDateBr,
+  renderTemplate,
+  professionalLabel,
+  appointmentInstantMs,
+  isReminderDue,
+  shouldSuppress24hByCadence,
+  remindersToCheck as pickRemindersToCheck,
+  appointmentAllowsAutoReminder,
+} from "../_shared/reminderRules.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -319,51 +164,34 @@ Deno.serve(async (req) => {
         if (!appt.date || !appt.start_time) continue;
 
         // Horário da consulta no timezone local America/Sao_Paulo (-03:00)
-        const apptIso = `${appt.date}T${appt.start_time}:00-03:00`;
-        const apptTime = new Date(apptIso).getTime();
+        const apptTime = appointmentInstantMs(appt.date, appt.start_time);
 
         if (isNaN(apptTime)) {
-          console.warn(`[dental-whatsapp-reminders] Data/hora inválida para consulta ${appt.id}: ${apptIso}`);
+          console.warn(`[dental-whatsapp-reminders] Data/hora inválida para consulta ${appt.id}: ${appt.date} ${appt.start_time}`);
+          continue;
+        }
+
+        // Quem desmarcou "enviar lembrete" nesta consulta nunca recebe lembrete automático.
+        if (!appointmentAllowsAutoReminder(appt, Boolean(forceAppointmentId))) {
+          logs.push({
+            tenant_id: tenantId,
+            appointment_id: appt.id,
+            result: "OPTED_OUT",
+            reason: "A consulta foi salva sem lembrete por WhatsApp",
+          });
           continue;
         }
 
         // Determinar quais lembretes avaliar
-        const remindersToCheck: Array<"reminder_24h" | "reminder_2h"> = [];
-
-        if (forceReminderType) {
-          remindersToCheck.push(forceReminderType);
-        } else {
-          if (reminder24hEnabled) remindersToCheck.push("reminder_24h");
-          if (reminder2hEnabled) remindersToCheck.push("reminder_2h");
-        }
+        const remindersToCheck = pickRemindersToCheck(
+          { reminder_24h_enabled: reminder24hEnabled, reminder_2h_enabled: reminder2hEnabled },
+          forceReminderType
+        );
 
         for (const remType of remindersToCheck) {
-          let isEligible = false;
-          let targetTime = 0;
-
-          if (remType === "reminder_24h") {
-            // Alvo: 24h antes da consulta
-            targetTime = apptTime - 24 * 60 * 60 * 1000;
-            // Cutoff: se já faltam menos de 2h para a consulta, lembrete de 24h não faz mais sentido
-            const cutoff24h = apptTime - 2 * 60 * 60 * 1000;
-
-            if (forceAppointmentId) {
-              isEligible = true;
-            } else {
-              isEligible = now >= targetTime && now < cutoff24h && apptTime > now;
-            }
-          } else if (remType === "reminder_2h") {
-            // Alvo: 2h antes da consulta
-            targetTime = apptTime - 2 * 60 * 60 * 1000;
-            // Cutoff: até o horário da consulta
-            const cutoff2h = apptTime;
-
-            if (forceAppointmentId) {
-              isEligible = true;
-            } else {
-              isEligible = now >= targetTime && now < cutoff2h && apptTime > now;
-            }
-          }
+          // Alvo: 24h ou 2h antes da consulta (regras em _shared/reminderRules.ts, cobertas por teste)
+          const targetTime = apptTime - (remType === "reminder_24h" ? 24 : 2) * 60 * 60 * 1000;
+          const isEligible = isReminderDue(remType, apptTime, now, Boolean(forceAppointmentId));
 
           if (!isEligible) {
             continue;
@@ -377,7 +205,6 @@ Deno.serve(async (req) => {
             .eq("tenant_id", tenantId)
             .maybeSingle();
 
-          const ELIGIBLE_STATUSES = ["PENDENTE", "CONFIRMADA", "AGENDADA", "AGUARDANDO"];
           if (!freshAppt || !ELIGIBLE_STATUSES.includes(freshAppt.status)) {
             logs.push({
               tenant_id: tenantId,
@@ -468,12 +295,10 @@ Deno.serve(async (req) => {
 
             // Validar intervalo de 48 horas se houve comunicação bem-sucedida
             if (lastCommSentAt) {
-              const commSentMs = new Date(lastCommSentAt).getTime();
-              const diffMs = apptTime - commSentMs;
-              const CADENCE_LIMIT_MS = 48 * 60 * 60 * 1000; // 48 horas
+              const cadence = shouldSuppress24hByCadence(apptTime, new Date(lastCommSentAt).getTime());
 
-              if (diffMs < CADENCE_LIMIT_MS) {
-                const diffHours = (diffMs / (1000 * 60 * 60)).toFixed(1);
+              if (cadence.suppress) {
+                const diffHours = String(cadence.diffHours);
                 console.log(
                   `[dental-whatsapp-reminders] Cadência inteligente ativada: suprimindo reminder_24h para consulta ${appt.id}. Intervalo entre ${lastCommType} e consulta: ${diffHours}h (< 48h)`
                 );
@@ -613,9 +438,7 @@ Deno.serve(async (req) => {
           }
 
           // 6. Montar o texto do lembrete usando template configurado
-          const defaultReminderTemplate =
-            "Olá, *{{paciente}}*! Lembramos que sua consulta está marcada para {{quando}} às *{{hora}}* com *{{profissional}}*. Aguardamos você! Caso tenha algum imprevisto, nos avise por aqui 😬";
-          const templateToUse = settings.reminder_template || defaultReminderTemplate;
+          const templateToUse = settings.reminder_template || DEFAULT_REMINDER_TEMPLATE;
 
           const renderedMessage = renderTemplate(
             templateToUse,
@@ -624,7 +447,7 @@ Deno.serve(async (req) => {
               appointmentDate: appt.date,
               data: formatDateBr(appt.date),
               hora: appt.start_time,
-              profissional: appt.dentist_name || "seu dentista",
+              profissional: professionalLabel(appt.dentist_name || appt.professional_name),
               procedimento: appt.procedure_name || "Consulta",
               clinica: clinicName,
             },
