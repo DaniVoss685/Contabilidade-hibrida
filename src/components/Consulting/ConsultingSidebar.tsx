@@ -15,6 +15,7 @@ import {
   LogOut,
   Stethoscope,
   X,
+  MailCheck,
 } from 'lucide-react';
 import { ConsultingNavTab } from '../../types';
 import { useIsDesktop } from '../../hooks/useMediaQuery';
@@ -161,6 +162,11 @@ export const ConsultingSidebar: React.FC<ConsultingSidebarProps> = ({
     {
       title: 'CONTA',
       items: [
+        {
+          id: 'signup_allowlist',
+          label: 'Cadastros autorizados',
+          icon: MailCheck,
+        },
         {
           id: 'consulting_settings',
           label: 'Configurações Consultoria',

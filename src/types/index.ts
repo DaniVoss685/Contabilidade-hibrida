@@ -131,6 +131,7 @@ export type ConsultingNavTab =
   | 'contaju_integrations'
   | 'comparative'
   | 'reports'
+  | 'signup_allowlist'
   | 'consulting_settings';
 
 export type ConsultingSupervisedTab =

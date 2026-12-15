@@ -33,6 +33,7 @@ import {
   BudgetItem,
 } from '../types';
 import { resolveGuardianMatch } from './guardianMatching';
+import { mapDbSignupAllowlistEntry, type SignupAllowlistEntry } from './signupAllowlist';
 import type { PatientReviewIssue, ReviewIssueCode, PatientDeleteCheck } from './patientReviewIssues';
 
 export const SUPABASE_URL =
@@ -1458,6 +1459,7 @@ export const SupabaseService = {
     clinic_name: string;
     trade_name?: string;
     error?: string;
+    code?: string;
   }> {
     try {
       const { data, error } = await supabase.rpc('reconcile_or_provision_dental_user', {
@@ -1499,6 +1501,28 @@ export const SupabaseService = {
         error: err?.message || 'Falha na comunicação de provisionamento com o servidor.',
       };
     }
+  },
+
+  // --- Cadastros autorizados (df_signup_allowlist; só administrador da plataforma) ---
+  async listSignupAllowlist(): Promise<{ success: boolean; entries: SignupAllowlistEntry[]; error?: string }> {
+    const { data, error } = await supabase.rpc('df_signup_allowlist_list');
+    if (error) return { success: false, entries: [], error: error.message };
+    const rows = Array.isArray(data) ? data : [];
+    return { success: true, entries: rows.map(mapDbSignupAllowlistEntry) };
+  },
+
+  async addSignupAllowlist(email: string, note?: string): Promise<{ success: boolean; error?: string; code?: string }> {
+    const { data, error } = await supabase.rpc('df_signup_allowlist_add', { p_email: email, p_note: note || null });
+    if (error) return { success: false, error: error.message };
+    const res = (data || {}) as { success?: boolean; error?: string; code?: string };
+    return { success: res.success === true, error: res.error, code: res.code };
+  },
+
+  async revokeSignupAllowlist(id: string): Promise<{ success: boolean; error?: string; code?: string }> {
+    const { data, error } = await supabase.rpc('df_signup_allowlist_revoke', { p_id: id });
+    if (error) return { success: false, error: error.message };
+    const res = (data || {}) as { success?: boolean; error?: string; code?: string };
+    return { success: res.success === true, error: res.error, code: res.code };
   },
 
   async getClinic(clinicId: string): Promise<ClinicTenant | null> {

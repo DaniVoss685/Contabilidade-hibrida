@@ -55,6 +55,7 @@ import { ConsultingIntegrationsView } from './components/Consulting/ConsultingIn
 import { ConsultingComparativeView } from './components/Consulting/ConsultingComparativeView';
 import { ConsultingReportsView } from './components/Consulting/ConsultingReportsView';
 import { ConsultingSettingsView } from './components/Consulting/ConsultingSettingsView';
+import { ConsultingSignupAllowlistView } from './components/Consulting/ConsultingSignupAllowlistView';
 import { ConsultingClientSummaryModal } from './components/Consulting/ConsultingClientSummaryModal';
 
 function AppContent() {
@@ -703,6 +704,8 @@ function AppContent() {
           return 'Comparativo de Clínicas';
         case 'reports':
           return 'Relatórios Gerenciais da Carteira';
+        case 'signup_allowlist':
+          return 'Cadastros autorizados';
         case 'consulting_settings':
           return 'Configurações da Consultoria';
         default:
@@ -826,6 +829,8 @@ function AppContent() {
                   competencyLabel={compLabel}
                 />
               )}
+
+              {consultingTab === 'signup_allowlist' && <ConsultingSignupAllowlistView />}
 
               {consultingTab === 'consulting_settings' && (
                 <ConsultingSettingsView />

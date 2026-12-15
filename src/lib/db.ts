@@ -100,6 +100,7 @@ import { validateFiscalClassificationChange } from './fiscalClassification';
 import { findSchedulingConflict } from './professionalScheduling';
 import { didCrossLowThreshold, resolveConsumptionForClinicalRecord } from './stockMovements';
 import { SupabaseService, supabase, getRecoveryRedirectUrl } from './supabaseClient';
+import { isAuthSignupBlockedError, provisionDenialMessage, SIGNUP_NOT_AUTHORIZED_MESSAGE } from './signupAllowlist';
 
 export const GLOBAL_STORAGE_KEYS = {
   ACTIVE_TENANT: 'df_active_tenant_v1',
@@ -1416,6 +1417,11 @@ export class DentalFinanceDB {
         });
         if (provRes.success && provRes.tenant_id) {
           userProfile = await SupabaseService.fetchUserProfileByAuthId(authData.user.id, authData.user.email);
+        } else if (provRes.code) {
+          // E-mail sem autorização (ex.: login de outro sistema do escritório) ou acesso desativado.
+          this.log('LOGIN_FALHA', 'AUTH', authData.user.id, `Provisionamento recusado: ${provRes.code}`);
+          try { await supabase.auth.signOut(); } catch { /* sem sessão */ }
+          return { success: false, error: provisionDenialMessage(provRes.code, provRes.error) };
         }
       }
 
@@ -1693,11 +1699,9 @@ export class DentalFinanceDB {
           };
         }
 
-        if (msg.includes('database error saving new user')) {
-          return {
-            success: false,
-            error: 'Não foi possível concluir seu cadastro no momento. Por favor, tente novamente ou contate o suporte.',
-          };
+        // O gatilho do Auth recusa e-mail não autorizado antes de criar o login.
+        if (isAuthSignupBlockedError(authError.message)) {
+          return { success: false, error: SIGNUP_NOT_AUTHORIZED_MESSAGE };
         }
         return { success: false, error: authError.message };
       }
@@ -1720,9 +1724,11 @@ export class DentalFinanceDB {
       });
 
       if (!provRes.success || !provRes.tenant_id) {
+        // Nunca deixa um login "pela metade" (sessão do Auth sem clínica).
+        try { await supabase.auth.signOut(); } catch { /* sem sessão */ }
         return {
           success: false,
-          error: provRes.error || 'Não foi possível vincular sua conta à clínica.',
+          error: provisionDenialMessage(provRes.code, provRes.error || 'Não foi possível vincular sua conta à clínica.'),
         };
       }
 

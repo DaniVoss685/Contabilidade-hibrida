@@ -681,7 +681,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess, onRecovery
                   Primeiro Acesso Rápido & Seguro
                 </p>
                 <p className="text-[11px] text-blue-700 leading-relaxed">
-                  Cadastre seu login agora. Os dados da sua clínica e do seu consultório poderão ser preenchidos diretamente nas configurações do sistema.
+                  O cadastro de clínica nova é liberado só para e-mails autorizados pelo escritório ContaJu. Se você foi convidado por uma clínica, use o e-mail do convite. Os dados da clínica podem ser preenchidos depois, nas configurações.
                 </p>
               </div>
 
